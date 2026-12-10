@@ -47,12 +47,14 @@ fun HomeScreen(
 
     var isEnabled by remember { mutableStateOf(prefs.isAssistantEnabled) }
     var ownerName by remember { mutableStateOf(prefs.ownerName) }
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(if (initialTab == 6) 0 else initialTab) }
+    var showSimulator by remember(initialTab) { mutableStateOf(initialTab == 6) }
 
     val db = CallAssistantApp.instance.database
     val callLogs by db.callLogDao().getAllLogs().collectAsState(initial = emptyList())
     val spamLogs by db.callLogDao().getSpamLogs().collectAsState(initial = emptyList())
     val transactions by db.moneyTransactionDao().getAllTransactions().collectAsState(initial = emptyList())
+    val priorities by db.topPriorityDao().getAllPriorities().collectAsState(initial = emptyList())
 
     val totalCalls by db.callLogDao().getTotalCallsCount().collectAsState(initial = 0)
     val urgentCount by db.callLogDao().getUrgentCount().collectAsState(initial = 0)
@@ -75,6 +77,8 @@ fun HomeScreen(
             AppHeader(
                 isEnabled = isEnabled,
                 ownerName = ownerName,
+                isSimulatorOpen = showSimulator,
+                onOpenSimulator = { showSimulator = !showSimulator },
                 onToggleEnabled = {
                     isEnabled = it
                     prefs.isAssistantEnabled = it
@@ -83,8 +87,11 @@ fun HomeScreen(
         },
         bottomBar = {
             BrutalBottomBar(
-                selectedTab = selectedTab,
-                onSelectTab = { selectedTab = it }
+                selectedTab = if (showSimulator) -1 else selectedTab,
+                onSelectTab = {
+                    showSimulator = false
+                    selectedTab = it
+                }
             )
         },
         containerColor = palette.canvas
@@ -109,35 +116,45 @@ fun HomeScreen(
             )
 
             Box(modifier = Modifier.weight(1f)) {
-                when (selectedTab) {
-                    0 -> InboxScreen(callLogs = callLogs, context = context)
-                    1 -> JarvisScreen(
-                        context = context,
-                        prefs = prefs,
-                        ownerName = ownerName,
-                        callLogs = callLogs,
-                        spamLogs = spamLogs,
-                        transactions = transactions,
-                        onAssistantEnabledChanged = { isEnabled = it },
-                        onBrutalDarkModeChanged = onBrutalDarkModeChanged
-                    )
-                    2 -> SpamScreen(spamLogs = spamLogs, context = context)
-                    3 -> MoneyScreen(
-                        transactions = transactions,
-                        todayTotalInr = todayInr,
-                        allTimeTotalInr = allTimeInr,
-                        context = context
-                    )
-                    4 -> SimulatorScreen(context = context)
-                    5 -> OptionsScreen(
-                        context = context,
-                        prefs = prefs,
-                        isCallScreeningRoleHeld = isCallScreeningRoleHeld,
-                        brutalDarkMode = brutalDarkMode,
-                        onBrutalDarkModeChanged = onBrutalDarkModeChanged,
-                        onRequestCallScreeningRole = onRequestCallScreeningRole,
-                        onOwnerNameChanged = { ownerName = it }
-                    )
+                if (showSimulator) {
+                    SimulatorScreen(context = context)
+                } else {
+                    when (selectedTab) {
+                        0 -> InboxScreen(callLogs = callLogs, context = context)
+                        1 -> PriorityScreen(
+                            context = context,
+                            prefs = prefs,
+                            priorities = priorities,
+                            callLogs = callLogs,
+                            transactions = transactions
+                        )
+                        2 -> JarvisScreen(
+                            context = context,
+                            prefs = prefs,
+                            ownerName = ownerName,
+                            callLogs = callLogs,
+                            spamLogs = spamLogs,
+                            transactions = transactions,
+                            onAssistantEnabledChanged = { isEnabled = it },
+                            onBrutalDarkModeChanged = onBrutalDarkModeChanged
+                        )
+                        3 -> SpamScreen(spamLogs = spamLogs, context = context)
+                        4 -> MoneyScreen(
+                            transactions = transactions,
+                            todayTotalInr = todayInr,
+                            allTimeTotalInr = allTimeInr,
+                            context = context
+                        )
+                        5 -> OptionsScreen(
+                            context = context,
+                            prefs = prefs,
+                            isCallScreeningRoleHeld = isCallScreeningRoleHeld,
+                            brutalDarkMode = brutalDarkMode,
+                            onBrutalDarkModeChanged = onBrutalDarkModeChanged,
+                            onRequestCallScreeningRole = onRequestCallScreeningRole,
+                            onOwnerNameChanged = { ownerName = it }
+                        )
+                    }
                 }
             }
         }
@@ -152,10 +169,10 @@ private fun BrutalBottomBar(
     val palette = LocalBrutalPalette.current
     val items: List<Triple<String, ImageVector, Color>> = listOf(
         Triple("INBOX", Icons.Default.Inbox, BrutalCyan),
-        Triple("JARVIS", Icons.Default.AutoAwesome, BrutalYellow),
+        Triple("VIP", Icons.Default.Star, BrutalYellow),
+        Triple("JARVIS", Icons.Default.AutoAwesome, BrutalOrange),
         Triple("SPAM", Icons.Default.Shield, BrutalRed),
         Triple("MONEY", Icons.Default.AccountBalanceWallet, BrutalLime),
-        Triple("TEST", Icons.Default.PlayArrow, BrutalOrange),
         Triple("OPTS", Icons.Default.Tune, BrutalViolet)
     )
 
