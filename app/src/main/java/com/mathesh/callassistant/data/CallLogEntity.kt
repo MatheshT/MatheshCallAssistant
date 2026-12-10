@@ -19,5 +19,8 @@ data class CallLogEntity(
     val isSpam: Boolean = false,
     val spamScore: Int = 0,
     val spamCategory: String? = null,
-    val spamReason: String? = null
+    val spamReason: String? = null,
+    val intentTag: String? = null, // URGENT, DELIVERY, WORK, CALLBACK, MESSAGE
+    val isUrgent: Boolean = false,
+    val repeatCount: Int = 1
 )
