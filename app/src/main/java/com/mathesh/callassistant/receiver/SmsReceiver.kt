@@ -9,6 +9,7 @@ import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.MoneyTransactionEntity
 import com.mathesh.callassistant.data.SpamRuleEntity
+import com.mathesh.callassistant.detector.CallerIntentClassifier
 import com.mathesh.callassistant.detector.MoneyReceivedParser
 import com.mathesh.callassistant.detector.SpamSmsDetector
 import com.mathesh.callassistant.util.ContactHelper
@@ -54,7 +55,7 @@ class SmsReceiver : BroadcastReceiver() {
         // 1. Check Money Received Alert first
         if (prefs.moneyAlertsEnabled) {
             val moneyResult = MoneyReceivedParser.parse(senderNumber, fullMessage)
-            if (moneyResult.isMoneyReceived) {
+            if (moneyResult.isMoneyReceived && moneyResult.amount >= prefs.moneyMinAlertAmount) {
                 db.moneyTransactionDao().insert(
                     MoneyTransactionEntity(
                         amount = moneyResult.amount,
@@ -129,7 +130,8 @@ class SmsReceiver : BroadcastReceiver() {
             }
         }
 
-        // 3. Normal Caller Reply SMS
+        // 3. Normal Caller Reply SMS + Smart Intent Classification
+        val intentResult = CallerIntentClassifier.classify(fullMessage)
         val dao = db.callLogDao()
         val existing = dao.getLatestLogForNumber(senderNumber)
 
@@ -138,7 +140,9 @@ class SmsReceiver : BroadcastReceiver() {
                 existing.copy(
                     callerReplyMessage = fullMessage,
                     replyTimestamp = now,
-                    status = "REPLIED"
+                    status = "REPLIED",
+                    intentTag = intentResult.tag,
+                    isUrgent = existing.isUrgent || intentResult.isUrgent
                 )
             )
         } else {
@@ -150,7 +154,9 @@ class SmsReceiver : BroadcastReceiver() {
                     callType = "SMS",
                     callerReplyMessage = fullMessage,
                     replyTimestamp = now,
-                    status = "REPLIED"
+                    status = "REPLIED",
+                    intentTag = intentResult.tag,
+                    isUrgent = intentResult.isUrgent
                 )
             )
         }
@@ -160,7 +166,9 @@ class SmsReceiver : BroadcastReceiver() {
             callerName = displayName,
             phoneNumber = senderNumber,
             message = fullMessage,
-            ownerName = prefs.ownerName
+            ownerName = prefs.ownerName,
+            intentTag = intentResult.tag,
+            isUrgent = intentResult.isUrgent
         )
     }
 
