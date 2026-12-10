@@ -10,6 +10,7 @@ import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.SpamRuleEntity
 import com.mathesh.callassistant.detector.ReplyTemplateEngine
+import com.mathesh.callassistant.detector.ScheduleHelper
 import com.mathesh.callassistant.detector.SpamCallDetector
 import com.mathesh.callassistant.util.ContactHelper
 import com.mathesh.callassistant.util.NotificationHelper
@@ -118,8 +119,28 @@ class CallReceiver : BroadcastReceiver() {
             }
         }
 
-        // 2. Check Auto-Reply preferences
-        if (!prefs.autoReplyEnabled) {
+        // 2. Repeat Caller Urgent Breakthrough check (2+ calls in 5 mins)
+        val recentCalls = callDao.countRecentCallsFromNumber(phoneNumber, now - 5L * 60L * 1000L)
+        val repeatCount = recentCalls + 1
+        val isUrgentRepeat = prefs.urgentRepeatDetection && repeatCount >= 2
+        val displayName = contactName ?: phoneNumber
+
+        if (isUrgentRepeat) {
+            NotificationHelper.showUrgentRepeatCallNotification(
+                context = context,
+                callerName = displayName,
+                phoneNumber = phoneNumber,
+                attemptCount = repeatCount
+            )
+        }
+
+        // 3. Check Auto-Reply schedule & rules
+        val withinSchedule = ScheduleHelper.isWithinSchedule(
+            enabled = prefs.scheduleEnabled,
+            startHour = prefs.scheduleStartHour,
+            endHour = prefs.scheduleEndHour
+        )
+        if (!prefs.autoReplyEnabled || !withinSchedule) {
             callDao.insert(
                 CallLogEntity(
                     phoneNumber = phoneNumber,
@@ -127,7 +148,10 @@ class CallReceiver : BroadcastReceiver() {
                     timestamp = now,
                     callType = "MISSED",
                     autoReplySent = false,
-                    status = "PENDING"
+                    status = "PENDING",
+                    intentTag = if (isUrgentRepeat) "URGENT" else null,
+                    isUrgent = isUrgentRepeat,
+                    repeatCount = repeatCount
                 )
             )
             return
@@ -142,16 +166,32 @@ class CallReceiver : BroadcastReceiver() {
                     timestamp = now,
                     callType = "MISSED",
                     autoReplySent = false,
-                    status = "PENDING"
+                    status = "PENDING",
+                    intentTag = if (isUrgentRepeat) "URGENT" else null,
+                    isUrgent = isUrgentRepeat,
+                    repeatCount = repeatCount
                 )
             )
             return
         }
 
-        // 3. Anti-spam cooldown check
+        // 4. Anti-spam cooldown check
         val lastSent = prefs.getLastSmsSentTime(phoneNumber)
         val cooldownMillis = prefs.cooldownMinutes * 60 * 1000L
         if (now - lastSent < cooldownMillis) {
+            callDao.insert(
+                CallLogEntity(
+                    phoneNumber = phoneNumber,
+                    contactName = contactName,
+                    timestamp = now,
+                    callType = "MISSED",
+                    autoReplySent = false,
+                    status = "PENDING",
+                    intentTag = if (isUrgentRepeat) "URGENT" else null,
+                    isUrgent = isUrgentRepeat,
+                    repeatCount = repeatCount
+                )
+            )
             Log.d(TAG, "Cooldown active for $phoneNumber. Skipping SMS.")
             return
         }
@@ -162,7 +202,7 @@ class CallReceiver : BroadcastReceiver() {
             ownerName = prefs.ownerName
         )
 
-        // 4. Send SMS via SmsManager
+        // 5. Send SMS via SmsManager
         try {
             @Suppress("DEPRECATION")
             val smsManager = context.getSystemService(SmsManager::class.java) ?: SmsManager.getDefault()
@@ -179,11 +219,13 @@ class CallReceiver : BroadcastReceiver() {
                     callType = "MISSED",
                     autoReplySent = true,
                     autoReplyContent = renderedMessage,
-                    status = "SMS_SENT"
+                    status = "SMS_SENT",
+                    intentTag = if (isUrgentRepeat) "URGENT" else null,
+                    isUrgent = isUrgentRepeat,
+                    repeatCount = repeatCount
                 )
             )
 
-            val displayName = contactName ?: phoneNumber
             NotificationHelper.showAutoSmsSentNotification(context, displayName, phoneNumber, prefs.ownerName)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send auto-reply SMS", e)
