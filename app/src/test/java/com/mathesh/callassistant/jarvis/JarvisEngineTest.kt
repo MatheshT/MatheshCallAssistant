@@ -138,5 +138,14 @@ class JarvisEngineTest {
 
         val loudStop = JarvisEngine.processCommand("Stop loud alert", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
         assertEquals(JarvisAction.StopLoudAlert, loudStop.action)
+
+        val normalMode = JarvisEngine.processCommand("Normal mode", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.SetRingerMode("NORMAL"), normalMode.action)
+
+        val vibrateMode = JarvisEngine.processCommand("Vibrate mode", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.SetRingerMode("VIBRATE"), vibrateMode.action)
+
+        val silentMode = JarvisEngine.processCommand("Silent mode", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.SetRingerMode("SILENT"), silentMode.action)
     }
 }
