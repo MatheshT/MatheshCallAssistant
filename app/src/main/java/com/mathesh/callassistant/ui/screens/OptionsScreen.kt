@@ -3,6 +3,9 @@ package com.mathesh.callassistant.ui.screens
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,8 +18,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,6 +29,11 @@ import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.R
 import com.mathesh.callassistant.data.SpamRuleEntity
 import com.mathesh.callassistant.detector.ReplyTemplateEngine
+import com.mathesh.callassistant.detector.ScheduleHelper
+import com.mathesh.callassistant.ui.components.BrutalButton
+import com.mathesh.callassistant.ui.components.BrutalCard
+import com.mathesh.callassistant.ui.components.BrutalCompactButton
+import com.mathesh.callassistant.ui.components.BrutalSectionHeader
 import com.mathesh.callassistant.ui.theme.*
 import com.mathesh.callassistant.util.PreferenceHelper
 import kotlinx.coroutines.Dispatchers
@@ -34,9 +44,12 @@ fun OptionsScreen(
     context: Context,
     prefs: PreferenceHelper,
     isCallScreeningRoleHeld: Boolean,
+    brutalDarkMode: Boolean,
+    onBrutalDarkModeChanged: (Boolean) -> Unit,
     onRequestCallScreeningRole: () -> Unit,
     onOwnerNameChanged: (String) -> Unit
 ) {
+    val palette = LocalBrutalPalette.current
     val coroutineScope = rememberCoroutineScope()
     val rules by CallAssistantApp.instance.database.spamRuleDao().getAllRules()
         .collectAsState(initial = emptyList())
@@ -44,6 +57,10 @@ fun OptionsScreen(
     var ownerName by remember { mutableStateOf(prefs.ownerName) }
     var autoReplyEnabled by remember { mutableStateOf(prefs.autoReplyEnabled) }
     var contactsOnly by remember { mutableStateOf(prefs.autoReplyContactsOnly) }
+    var urgentRepeat by remember { mutableStateOf(prefs.urgentRepeatDetection) }
+    var scheduleEnabled by remember { mutableStateOf(prefs.scheduleEnabled) }
+    var scheduleStart by remember { mutableIntStateOf(prefs.scheduleStartHour) }
+    var scheduleEnd by remember { mutableIntStateOf(prefs.scheduleEndHour) }
     var messageText by remember { mutableStateOf(prefs.replyMessage) }
     var cooldown by remember { mutableFloatStateOf(prefs.cooldownMinutes.toFloat()) }
 
@@ -53,6 +70,7 @@ fun OptionsScreen(
     var blockUnknownIntl by remember { mutableStateOf(prefs.blockUnknownInternational) }
 
     var moneyAlertsEnabled by remember { mutableStateOf(prefs.moneyAlertsEnabled) }
+    var moneyMinAmount by remember { mutableIntStateOf(prefs.moneyMinAlertAmount) }
     var moneyVoiceReadout by remember { mutableStateOf(prefs.moneyVoiceReadoutEnabled) }
     var moneyPrivacyMode by remember { mutableStateOf(prefs.moneyPrivacyMode) }
 
@@ -65,14 +83,50 @@ fun OptionsScreen(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Section 1: Receptionist & Auto-Reply Options
+        // 0. Theme Mode
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            BrutalCard(backgroundColor = BrutalYellow) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    SectionHeader(Icons.Default.RecordVoiceOver, "AI Call Receptionist Options", BrandCyan)
+                    BrutalSectionHeader("Neo-Brutalism Theme", BrutalCyan, Icons.Default.Palette)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (brutalDarkMode) "MIDNIGHT BRUTAL MODE" else "CREAM BRUTAL MODE",
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                color = Color(0xFF111111)
+                            )
+                            Text(
+                                text = "Switch between Cream & Midnight Neo-Brutalism",
+                                fontSize = 11.sp,
+                                color = Color(0xFF111111)
+                            )
+                        }
+                        BrutalCompactButton(
+                            text = if (brutalDarkMode) "Use Cream" else "Use Dark",
+                            onClick = {
+                                val next = !brutalDarkMode
+                                prefs.brutalDarkMode = next
+                                onBrutalDarkModeChanged(next)
+                            },
+                            containerColor = Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        // 1. Receptionist & Smart Schedule
+        item {
+            BrutalCard(backgroundColor = palette.surface) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    BrutalSectionHeader("AI Call Receptionist", BrutalCyan, Icons.Default.RecordVoiceOver)
                     Spacer(modifier = Modifier.height(10.dp))
 
                     OutlinedTextField(
@@ -88,7 +142,7 @@ fun OptionsScreen(
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
-                    OptionSwitchRow(
+                    BrutalOptionRow(
                         title = "Auto-Reply SMS on Missed Calls",
                         subtitle = "Text callers automatically when you can't answer",
                         checked = autoReplyEnabled,
@@ -97,7 +151,7 @@ fun OptionsScreen(
                             prefs.autoReplyEnabled = it
                         }
                     )
-                    OptionSwitchRow(
+                    BrutalOptionRow(
                         title = "Contacts-Only Auto-Reply",
                         subtitle = "Only reply to numbers saved in your Contacts",
                         checked = contactsOnly,
@@ -106,22 +160,77 @@ fun OptionsScreen(
                             prefs.autoReplyContactsOnly = it
                         }
                     )
+                    BrutalOptionRow(
+                        title = "Urgent Repeat Caller Breakthrough",
+                        subtitle = "Alert urgently if someone calls 2+ times in 5 mins",
+                        checked = urgentRepeat,
+                        onCheckedChange = {
+                            urgentRepeat = it
+                            prefs.urgentRepeatDetection = it
+                        }
+                    )
+                    BrutalOptionRow(
+                        title = "Schedule Active Hours",
+                        subtitle = if (scheduleEnabled) {
+                            "Active ${ScheduleHelper.formatHourRange(scheduleStart, scheduleEnd)}"
+                        } else {
+                            "Currently active 24/7"
+                        },
+                        checked = scheduleEnabled,
+                        onCheckedChange = {
+                            scheduleEnabled = it
+                            prefs.scheduleEnabled = it
+                        }
+                    )
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Quick Reply Presets", fontSize = 12.sp, color = TextMuted, fontWeight = FontWeight.SemiBold)
+                    if (scheduleEnabled) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BrutalCompactButton(
+                                text = "Start: ${ScheduleHelper.formatHour(scheduleStart)}",
+                                onClick = {
+                                    scheduleStart = (scheduleStart + 1) % 24
+                                    prefs.scheduleStartHour = scheduleStart
+                                },
+                                containerColor = BrutalYellow
+                            )
+                            BrutalCompactButton(
+                                text = "End: ${ScheduleHelper.formatHour(scheduleEnd)}",
+                                onClick = {
+                                    scheduleEnd = (scheduleEnd + 1) % 24
+                                    prefs.scheduleEndHour = scheduleEnd
+                                },
+                                containerColor = BrutalCyan
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        "QUICK REPLY PRESETS",
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
+                        color = palette.textPrimary
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         ReplyTemplateEngine.PRESETS.forEach { preset ->
-                            FilterChip(
-                                selected = messageText == preset.template,
+                            val selected = messageText == preset.template
+                            BrutalCompactButton(
+                                text = preset.label,
                                 onClick = {
                                     messageText = preset.template
                                     prefs.replyMessage = preset.template
                                 },
-                                label = { Text(preset.label, fontSize = 11.sp) }
+                                containerColor = if (selected) BrutalYellow else palette.surfaceAlt,
+                                contentColor = if (selected) Color(0xFF111111) else palette.textPrimary
                             )
                         }
                     }
@@ -133,34 +242,37 @@ fun OptionsScreen(
                         label = { Text("Reply Template ({caller}, {owner})") },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(115.dp)
+                            .height(110.dp)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            messageText = PreferenceHelper.DEFAULT_MESSAGE
-                            prefs.replyMessage = messageText
-                            Toast.makeText(context, "Reset to default message", Toast.LENGTH_SHORT).show()
-                        }) {
-                            Text("Reset", fontSize = 12.sp)
-                        }
-                        Button(
+                        BrutalCompactButton(
+                            text = "Reset",
+                            onClick = {
+                                messageText = PreferenceHelper.DEFAULT_MESSAGE
+                                prefs.replyMessage = messageText
+                                Toast.makeText(context, "Reset to default message", Toast.LENGTH_SHORT).show()
+                            },
+                            containerColor = palette.surfaceAlt,
+                            contentColor = palette.textPrimary
+                        )
+                        BrutalCompactButton(
+                            text = "Save Template",
                             onClick = {
                                 prefs.replyMessage = messageText
                                 Toast.makeText(context, "Saved reply template", Toast.LENGTH_SHORT).show()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
-                        ) {
-                            Text("Save Message", fontSize = 12.sp)
-                        }
+                            containerColor = BrutalLime
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Anti-Spam Cooldown: ${cooldown.toInt()} min",
-                        color = BrandCyan,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        text = "ANTI-SPAM COOLDOWN: ${cooldown.toInt()} MIN",
+                        color = palette.textPrimary,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black
                     )
                     Slider(
                         value = cooldown,
@@ -175,17 +287,14 @@ fun OptionsScreen(
             }
         }
 
-        // Section 2: Spam Shield Options
+        // 2. Spam Shield
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            BrutalCard(backgroundColor = palette.surface) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    SectionHeader(Icons.Default.Shield, "Spam Call & SMS Shield", CoralRed)
+                    BrutalSectionHeader("Spam Call & SMS Shield", BrutalRed, Icons.Default.Shield)
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    OptionSwitchRow(
+                    BrutalOptionRow(
                         title = "Detect Spam Calls & Messages",
                         subtitle = "Identify telemarketers, scams, and phishing links",
                         checked = spamDetectionEnabled,
@@ -194,16 +303,16 @@ fun OptionsScreen(
                             prefs.spamDetectionEnabled = it
                         }
                     )
-                    OptionSwitchRow(
+                    BrutalOptionRow(
                         title = "Skip Auto-Reply for Spam",
-                        subtitle = "Never waste SMS on detected spam callers",
+                        subtitle = "Never send SMS to detected spam callers",
                         checked = skipAutoReplyForSpam,
                         onCheckedChange = {
                             skipAutoReplyForSpam = it
                             prefs.skipAutoReplyForSpam = it
                         }
                     )
-                    OptionSwitchRow(
+                    BrutalOptionRow(
                         title = "Auto-Reject Spam Calls",
                         subtitle = if (isCallScreeningRoleHeld) "Active via Android Call Screening" else "Requires Caller ID & Spam role",
                         checked = autoRejectSpamCalls,
@@ -215,7 +324,7 @@ fun OptionsScreen(
                             }
                         }
                     )
-                    OptionSwitchRow(
+                    BrutalOptionRow(
                         title = "Flag Unknown International Calls",
                         subtitle = "Treat unsaved foreign numbers as suspected spam",
                         checked = blockUnknownIntl,
@@ -225,30 +334,31 @@ fun OptionsScreen(
                         }
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HorizontalDivider(color = CardBackgroundElevated)
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text("Custom Blocklist, Whitelist & Keywords", fontWeight = FontWeight.SemiBold, color = TextWhite, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        "CUSTOM BLOCKLIST / VIP / KEYWORDS",
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        color = palette.textPrimary,
+                        fontSize = 11.sp
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(
-                            selected = selectedRuleType == SpamRuleEntity.TYPE_BLOCK_NUMBER,
-                            onClick = { selectedRuleType = SpamRuleEntity.TYPE_BLOCK_NUMBER },
-                            label = { Text("Block #", fontSize = 11.sp) }
-                        )
-                        FilterChip(
-                            selected = selectedRuleType == SpamRuleEntity.TYPE_ALLOW_NUMBER,
-                            onClick = { selectedRuleType = SpamRuleEntity.TYPE_ALLOW_NUMBER },
-                            label = { Text("VIP #", fontSize = 11.sp) }
-                        )
-                        FilterChip(
-                            selected = selectedRuleType == SpamRuleEntity.TYPE_BLOCK_KEYWORD,
-                            onClick = { selectedRuleType = SpamRuleEntity.TYPE_BLOCK_KEYWORD },
-                            label = { Text("Keyword", fontSize = 11.sp) }
-                        )
+                        listOf(
+                            SpamRuleEntity.TYPE_BLOCK_NUMBER to "Block #",
+                            SpamRuleEntity.TYPE_ALLOW_NUMBER to "VIP #",
+                            SpamRuleEntity.TYPE_BLOCK_KEYWORD to "Keyword"
+                        ).forEach { (type, label) ->
+                            val selected = selectedRuleType == type
+                            BrutalCompactButton(
+                                text = label,
+                                onClick = { selectedRuleType = type },
+                                containerColor = if (selected) BrutalYellow else palette.surfaceAlt,
+                                contentColor = if (selected) Color(0xFF111111) else palette.textPrimary
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = newRuleInput,
@@ -266,7 +376,8 @@ fun OptionsScreen(
                             singleLine = true
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Button(
+                        BrutalCompactButton(
+                            text = "Add",
                             onClick = {
                                 val cleaned = newRuleInput.trim()
                                 if (cleaned.isNotEmpty()) {
@@ -279,10 +390,8 @@ fun OptionsScreen(
                                     Toast.makeText(context, "Rule added", Toast.LENGTH_SHORT).show()
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)
-                        ) {
-                            Text("Add")
-                        }
+                            containerColor = BrutalLime
+                        )
                     }
                 }
             }
@@ -290,10 +399,7 @@ fun OptionsScreen(
 
         if (rules.isNotEmpty()) {
             items(rules, key = { it.id }) { rule ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
+                BrutalCard(backgroundColor = palette.surface, shadowOffset = 2.dp) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -302,18 +408,16 @@ fun OptionsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text(rule.value, color = TextWhite, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            Text(rule.value, color = palette.textPrimary, fontWeight = FontWeight.Black, fontSize = 13.sp)
                             Text(
                                 text = when (rule.ruleType) {
-                                    SpamRuleEntity.TYPE_ALLOW_NUMBER -> "VIP Whitelist"
-                                    SpamRuleEntity.TYPE_BLOCK_KEYWORD -> "Blocked SMS Keyword"
-                                    else -> "Blocked Number"
+                                    SpamRuleEntity.TYPE_ALLOW_NUMBER -> "VIP WHITELIST"
+                                    SpamRuleEntity.TYPE_BLOCK_KEYWORD -> "BLOCKED KEYWORD"
+                                    else -> "BLOCKED NUMBER"
                                 },
-                                color = when (rule.ruleType) {
-                                    SpamRuleEntity.TYPE_ALLOW_NUMBER -> EmeraldGreen
-                                    else -> CoralRed
-                                },
-                                fontSize = 11.sp
+                                color = palette.textSecondary,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp
                             )
                         }
                         IconButton(onClick = {
@@ -321,33 +425,30 @@ fun OptionsScreen(
                                 CallAssistantApp.instance.database.spamRuleDao().delete(rule)
                             }
                         }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Remove rule", tint = TextMuted)
+                            Icon(Icons.Default.Delete, contentDescription = "Remove rule", tint = palette.textPrimary)
                         }
                     }
                 }
             }
         }
 
-        // Section 3: Money Received Notification Options
+        // 3. Money Received Options
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            BrutalCard(backgroundColor = palette.surface) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    SectionHeader(Icons.Default.AccountBalanceWallet, "Money Received Alert Options", AccentAmber)
+                    BrutalSectionHeader("Money Received Alerts", BrutalLime, Icons.Default.AccountBalanceWallet)
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    OptionSwitchRow(
+                    BrutalOptionRow(
                         title = "Instant Money Credit Alerts",
-                        subtitle = "Send high-priority notification when UPI/Bank credit SMS arrives",
+                        subtitle = "Notify immediately when UPI/Bank credit SMS arrives",
                         checked = moneyAlertsEnabled,
                         onCheckedChange = {
                             moneyAlertsEnabled = it
                             prefs.moneyAlertsEnabled = it
                         }
                     )
-                    OptionSwitchRow(
+                    BrutalOptionRow(
                         title = "Voice Announcement (TTS)",
                         subtitle = "Speak out received amount aloud automatically",
                         checked = moneyVoiceReadout,
@@ -356,7 +457,7 @@ fun OptionsScreen(
                             prefs.moneyVoiceReadoutEnabled = it
                         }
                     )
-                    OptionSwitchRow(
+                    BrutalOptionRow(
                         title = "Privacy Mode (Hide Amount)",
                         subtitle = "Hide exact ₹ amount in notification title on lock screen",
                         checked = moneyPrivacyMode,
@@ -365,16 +466,37 @@ fun OptionsScreen(
                             prefs.moneyPrivacyMode = it
                         }
                     )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "MINIMUM ALERT THRESHOLD",
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
+                        color = palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0 to "ALL", 100 to "₹100+", 500 to "₹500+", 1000 to "₹1K+").forEach { (amt, label) ->
+                            val selected = moneyMinAmount == amt
+                            BrutalCompactButton(
+                                text = label,
+                                onClick = {
+                                    moneyMinAmount = amt
+                                    prefs.moneyMinAlertAmount = amt
+                                },
+                                containerColor = if (selected) BrutalYellow else palette.surfaceAlt,
+                                contentColor = if (selected) Color(0xFF111111) else palette.textPrimary
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        // Section 4: App Info & Maintenance
+        // 4. App Info & Maintenance
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            BrutalCard(backgroundColor = palette.surface) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
@@ -384,12 +506,24 @@ fun OptionsScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
-                            Text("Mathesh Call Assistant", fontWeight = FontWeight.Bold, color = TextWhite, fontSize = 15.sp)
-                            Text("v2.0 • AI Receptionist, Spam Shield & Money Alerts", color = TextMuted, fontSize = 11.sp)
+                            Text(
+                                "MATHESH CALL ASSISTANT",
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                color = palette.textPrimary,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                "v3.0 NEO-BRUTAL EDITION",
+                                color = palette.textSecondary,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
+                    BrutalButton(
+                        text = "Clear All Logs & Money History",
                         onClick = {
                             coroutineScope.launch(Dispatchers.IO) {
                                 val db = CallAssistantApp.instance.database
@@ -398,12 +532,9 @@ fun OptionsScreen(
                             }
                             Toast.makeText(context, "Cleared all logs & transactions", Toast.LENGTH_SHORT).show()
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.DeleteSweep, contentDescription = null, tint = CoralRed, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Clear All Logs & Money History", color = CoralRed, fontSize = 12.sp)
-                    }
+                        containerColor = BrutalRed,
+                        icon = Icons.Default.DeleteSweep
+                    )
                 }
             }
         }
@@ -411,25 +542,13 @@ fun OptionsScreen(
 }
 
 @Composable
-private fun SectionHeader(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    tint: Color
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextWhite)
-    }
-}
-
-@Composable
-private fun OptionSwitchRow(
+private fun BrutalOptionRow(
     title: String,
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val palette = LocalBrutalPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -438,16 +557,24 @@ private fun OptionSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, color = TextWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = TextMuted, fontSize = 11.sp)
+            Text(title, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = palette.textSecondary, fontSize = 11.sp)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = EmeraldGreen
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(if (checked) BrutalLime else palette.surfaceAlt)
+                .border(2.dp, palette.border, RoundedCornerShape(4.dp))
+                .clickable { onCheckedChange(!checked) }
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Text(
+                text = if (checked) "ON" else "OFF",
+                color = if (checked) Color(0xFF111111) else palette.textPrimary,
+                fontWeight = FontWeight.Black,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp
             )
-        )
+        }
     }
 }
