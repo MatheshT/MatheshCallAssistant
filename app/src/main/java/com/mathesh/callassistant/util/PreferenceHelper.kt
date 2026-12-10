@@ -1,0 +1,89 @@
+package com.mathesh.callassistant.util
+
+import android.content.Context
+import android.content.SharedPreferences
+
+class PreferenceHelper(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("mathesh_call_assistant_prefs", Context.MODE_PRIVATE)
+
+    var isAssistantEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ASSISTANT_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_ASSISTANT_ENABLED, value).apply()
+
+    var ownerName: String
+        get() = prefs.getString(KEY_OWNER_NAME, "Mathesh") ?: "Mathesh"
+        set(value) = prefs.edit().putString(KEY_OWNER_NAME, value).apply()
+
+    var autoReplyEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_REPLY_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_REPLY_ENABLED, value).apply()
+
+    var autoReplyContactsOnly: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_REPLY_CONTACTS_ONLY, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_REPLY_CONTACTS_ONLY, value).apply()
+
+    var replyMessage: String
+        get() = prefs.getString(KEY_REPLY_MESSAGE, DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE
+        set(value) = prefs.edit().putString(KEY_REPLY_MESSAGE, value).apply()
+
+    var cooldownMinutes: Int
+        get() = prefs.getInt(KEY_COOLDOWN_MINUTES, 5)
+        set(value) = prefs.edit().putInt(KEY_COOLDOWN_MINUTES, value).apply()
+
+    var spamDetectionEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SPAM_DETECTION_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_SPAM_DETECTION_ENABLED, value).apply()
+
+    var skipAutoReplyForSpam: Boolean
+        get() = prefs.getBoolean(KEY_SKIP_AUTO_REPLY_SPAM, true)
+        set(value) = prefs.edit().putBoolean(KEY_SKIP_AUTO_REPLY_SPAM, value).apply()
+
+    var autoRejectSpamCalls: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_REJECT_SPAM, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_REJECT_SPAM, value).apply()
+
+    var blockUnknownInternational: Boolean
+        get() = prefs.getBoolean(KEY_BLOCK_UNKNOWN_INTL, false)
+        set(value) = prefs.edit().putBoolean(KEY_BLOCK_UNKNOWN_INTL, value).apply()
+
+    var moneyAlertsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_MONEY_ALERTS_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_MONEY_ALERTS_ENABLED, value).apply()
+
+    var moneyVoiceReadoutEnabled: Boolean
+        get() = prefs.getBoolean(KEY_MONEY_VOICE_READOUT, false)
+        set(value) = prefs.edit().putBoolean(KEY_MONEY_VOICE_READOUT, value).apply()
+
+    var moneyPrivacyMode: Boolean
+        get() = prefs.getBoolean(KEY_MONEY_PRIVACY_MODE, false)
+        set(value) = prefs.edit().putBoolean(KEY_MONEY_PRIVACY_MODE, value).apply()
+
+    fun getLastSmsSentTime(phoneNumber: String): Long {
+        return prefs.getLong("last_sms_$phoneNumber", 0L)
+    }
+
+    fun setLastSmsSentTime(phoneNumber: String, time: Long) {
+        prefs.edit().putLong("last_sms_$phoneNumber", time).apply()
+    }
+
+    companion object {
+        private const val KEY_ASSISTANT_ENABLED = "key_assistant_enabled"
+        private const val KEY_OWNER_NAME = "key_owner_name"
+        private const val KEY_AUTO_REPLY_ENABLED = "key_auto_reply_enabled"
+        private const val KEY_AUTO_REPLY_CONTACTS_ONLY = "key_auto_reply_contacts_only"
+        private const val KEY_REPLY_MESSAGE = "key_reply_message"
+        private const val KEY_COOLDOWN_MINUTES = "key_cooldown_minutes"
+        private const val KEY_SPAM_DETECTION_ENABLED = "key_spam_detection_enabled"
+        private const val KEY_SKIP_AUTO_REPLY_SPAM = "key_skip_auto_reply_spam"
+        private const val KEY_AUTO_REJECT_SPAM = "key_auto_reject_spam"
+        private const val KEY_BLOCK_UNKNOWN_INTL = "key_block_unknown_intl"
+        private const val KEY_MONEY_ALERTS_ENABLED = "key_money_alerts_enabled"
+        private const val KEY_MONEY_VOICE_READOUT = "key_money_voice_readout"
+        private const val KEY_MONEY_PRIVACY_MODE = "key_money_privacy_mode"
+
+        const val DEFAULT_MESSAGE =
+            "Hi {caller}, {owner} is not able to answer right now. What message would you like to leave? Please reply to this SMS and I will inform {owner}."
+    }
+}
