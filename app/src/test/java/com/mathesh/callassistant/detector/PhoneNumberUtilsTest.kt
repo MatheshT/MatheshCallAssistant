@@ -1,0 +1,27 @@
+package com.mathesh.callassistant.detector
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class PhoneNumberUtilsTest {
+
+    @Test
+    fun `normalize strips spaces and hyphens`() {
+        assertEquals("+919876543210", PhoneNumberUtils.normalize("+91 98765-43210"))
+    }
+
+    @Test
+    fun `matches compares last 10 digits across country code formats`() {
+        assertTrue(PhoneNumberUtils.matches("+919876543210", "9876543210"))
+        assertTrue(PhoneNumberUtils.matches("09876543210", "+91 98765 43210"))
+        assertFalse(PhoneNumberUtils.matches("9876543210", "9123456789"))
+    }
+
+    @Test
+    fun `alphanumeric and international helpers work`() {
+        assertTrue(PhoneNumberUtils.isAlphanumericSender("AD-HDFCBK"))
+        assertFalse(PhoneNumberUtils.isAlphanumericSender("+919876543210"))
+        assertTrue(PhoneNumberUtils.isInternational("+14155551234"))
+        assertFalse(PhoneNumberUtils.isInternational("+919876543210"))
+    }
+}
