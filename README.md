@@ -1,8 +1,13 @@
-# Mathesh Call Assistant (v3.0 Neo-Brutalism Edition)
+# Mathesh Call Assistant (v4.0 Priority Command Edition)
 
-An Android AI Call Receptionist, Spam Call & SMS Shield, and Instant Money Received Notifier built with **Kotlin**, **Jetpack Compose (Neo-Brutalism UI)**, and **Room**.
+An Android AI Call Receptionist, Top Priority Hub (with Silent/Vibrate Loud Ring Override), Offline Jarvis Phone Controller, Spam Call & SMS Shield, and Instant Money Received Notifier built with **Kotlin**, **Jetpack Compose (Neo-Brutalism UI)**, and **Room**.
 
 ## Key Features
+
+- **Top Priority Hub + Silent/Vibrate Loud Ring Override**:
+  - Add Top Priority people by **Mobile Number**, **Caller Name**, or **Contacts Picker** (`VIP`, `FAMILY`, `BOSS`, `BANK`).
+  - Unified Priority Feed gathers **all missed calls, SMS replies, and money received** from Top Priority contacts in one tab (`VIP`).
+  - **Silent / Vibrate Bypass (`LoudAlertService`)**: Plays a loud alarm ring (`USAGE_ALARM`) even when your phone is on **Silent or Vibrate**, with configurable **duration (`5s – 120s`)**, **volume (`70% / 85% / 100%`)**, **trigger toggles**, and **active timing window**.
 
 - **Offline Jarvis AI Tab (Voice + Full Phone Control)**:
   - Query your call logs, urgent messages, spam threats, and received money in plain English (*"Daily briefing"*, *"How much money from Arun?"*, *"Any urgent calls?"*).
