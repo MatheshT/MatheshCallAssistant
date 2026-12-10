@@ -111,15 +111,25 @@ fun HomeScreen(
             Box(modifier = Modifier.weight(1f)) {
                 when (selectedTab) {
                     0 -> InboxScreen(callLogs = callLogs, context = context)
-                    1 -> SpamScreen(spamLogs = spamLogs, context = context)
-                    2 -> MoneyScreen(
+                    1 -> JarvisScreen(
+                        context = context,
+                        prefs = prefs,
+                        ownerName = ownerName,
+                        callLogs = callLogs,
+                        spamLogs = spamLogs,
+                        transactions = transactions,
+                        onAssistantEnabledChanged = { isEnabled = it },
+                        onBrutalDarkModeChanged = onBrutalDarkModeChanged
+                    )
+                    2 -> SpamScreen(spamLogs = spamLogs, context = context)
+                    3 -> MoneyScreen(
                         transactions = transactions,
                         todayTotalInr = todayInr,
                         allTimeTotalInr = allTimeInr,
                         context = context
                     )
-                    3 -> SimulatorScreen(context = context)
-                    4 -> OptionsScreen(
+                    4 -> SimulatorScreen(context = context)
+                    5 -> OptionsScreen(
                         context = context,
                         prefs = prefs,
                         isCallScreeningRoleHeld = isCallScreeningRoleHeld,
@@ -142,10 +152,11 @@ private fun BrutalBottomBar(
     val palette = LocalBrutalPalette.current
     val items: List<Triple<String, ImageVector, Color>> = listOf(
         Triple("INBOX", Icons.Default.Inbox, BrutalCyan),
+        Triple("JARVIS", Icons.Default.AutoAwesome, BrutalYellow),
         Triple("SPAM", Icons.Default.Shield, BrutalRed),
         Triple("MONEY", Icons.Default.AccountBalanceWallet, BrutalLime),
         Triple("TEST", Icons.Default.PlayArrow, BrutalOrange),
-        Triple("OPTS", Icons.Default.Tune, BrutalYellow)
+        Triple("OPTS", Icons.Default.Tune, BrutalViolet)
     )
 
     Column(
@@ -163,8 +174,8 @@ private fun BrutalBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items.forEachIndexed { index, (label, icon, accent) ->
                 val selected = selectedTab == index
@@ -186,15 +197,16 @@ private fun BrutalBottomBar(
                         icon,
                         contentDescription = label,
                         tint = if (selected) Color(0xFF111111) else palette.textSecondary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = label,
-                        fontSize = 9.sp,
+                        fontSize = 8.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = FontFamily.Monospace,
-                        color = if (selected) Color(0xFF111111) else palette.textSecondary
+                        color = if (selected) Color(0xFF111111) else palette.textSecondary,
+                        maxLines = 1
                     )
                 }
             }
