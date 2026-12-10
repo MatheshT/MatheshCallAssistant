@@ -24,6 +24,8 @@ import com.mathesh.callassistant.ui.theme.*
 fun AppHeader(
     isEnabled: Boolean,
     ownerName: String,
+    isSimulatorOpen: Boolean = false,
+    onOpenSimulator: () -> Unit = {},
     onToggleEnabled: (Boolean) -> Unit
 ) {
     val palette = LocalBrutalPalette.current
@@ -40,24 +42,24 @@ fun AppHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_app_logo),
                     contentDescription = "App Logo",
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(38.dp)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
                         text = "${ownerName.uppercase()} CALL AI",
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = FontFamily.Monospace,
                         color = palette.textPrimary
                     )
                     Text(
-                        text = if (isEnabled) "RECEPTIONIST • SHIELD • MONEY" else "SYSTEM PAUSED",
-                        fontSize = 10.sp,
+                        text = if (isEnabled) "VIP • JARVIS • SHIELD • MONEY" else "SYSTEM PAUSED",
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                         color = palette.textSecondary
@@ -65,32 +67,39 @@ fun AppHeader(
                 }
             }
 
-            // Chunky Brutalist ON/OFF Pill
-            val toggleBg = if (isEnabled) BrutalLime else BrutalRed
-            val shape = RoundedCornerShape(6.dp)
-            Box(modifier = Modifier.padding(end = 3.dp, bottom = 3.dp)) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .offset(x = 3.dp, y = 3.dp)
-                        .clip(shape)
-                        .background(palette.shadow)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BrutalCompactButton(
+                    text = if (isSimulatorOpen) "CLOSE" else "TEST",
+                    onClick = onOpenSimulator,
+                    containerColor = if (isSimulatorOpen) BrutalYellow else BrutalOrange
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(shape)
-                        .background(toggleBg)
-                        .border(2.5.dp, palette.border, shape)
-                        .clickable { onToggleEnabled(!isEnabled) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                ) {
-                    Text(
-                        text = if (isEnabled) "ON" else "OFF",
-                        color = Color(0xFF111111),
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 13.sp
+
+                val toggleBg = if (isEnabled) BrutalLime else BrutalRed
+                val shape = RoundedCornerShape(6.dp)
+                Box(modifier = Modifier.padding(end = 2.dp, bottom = 2.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .offset(x = 2.dp, y = 2.dp)
+                            .clip(shape)
+                            .background(palette.shadow)
                     )
+                    Box(
+                        modifier = Modifier
+                            .clip(shape)
+                            .background(toggleBg)
+                            .border(2.5.dp, palette.border, shape)
+                            .clickable { onToggleEnabled(!isEnabled) }
+                            .padding(horizontal = 11.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (isEnabled) "ON" else "OFF",
+                            color = Color(0xFF111111),
+                            fontWeight = FontWeight.Black,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
         }
