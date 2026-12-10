@@ -1,0 +1,65 @@
+package com.mathesh.callassistant.detector
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class MoneyReceivedParserTest {
+
+    @Test
+    fun `parses hdfc upi credit sms accurately`() {
+        val res = MoneyReceivedParser.parse(
+            sender = "AD-HDFCBK",
+            body = "Rs.1,500.00 credited to your A/c XX1234 via UPI/GPay from ARUN KUMAR. UTR: 634512987654."
+        )
+        assertTrue(res.isMoneyReceived)
+        assertEquals(1500.0, res.amount, 0.01)
+        assertEquals("Google Pay", res.paymentMethod)
+        assertEquals("ARUN KUMAR", res.senderSource)
+        assertEquals("634512987654", res.referenceId)
+    }
+
+    @Test
+    fun `parses phonepe received sms`() {
+        val res = MoneyReceivedParser.parse(
+            sender = "VM-PHONEPE",
+            body = "You have received Rs 450 from Priya S via PhonePe. Txn ID: T2612101430"
+        )
+        assertTrue(res.isMoneyReceived)
+        assertEquals(450.0, res.amount, 0.01)
+        assertEquals("PhonePe", res.paymentMethod)
+        assertEquals("Priya S", res.senderSource)
+    }
+
+    @Test
+    fun `ignores debit sms`() {
+        val res = MoneyReceivedParser.parse(
+            sender = "AD-HDFCBK",
+            body = "Rs. 500.00 debited from your A/c XX1234 at Amazon."
+        )
+        assertFalse(res.isMoneyReceived)
+    }
+
+    @Test
+    fun `ignores otp and payment request sms`() {
+        val otpRes = MoneyReceivedParser.parse(
+            sender = "AD-SBI",
+            body = "Your OTP for Rs. 2,000 credited request is 482910"
+        )
+        assertFalse(otpRes.isMoneyReceived)
+
+        val reqRes = MoneyReceivedParser.parse(
+            sender = "GPAY",
+            body = "Priya has requested Rs. 500 on GPay. Approve to pay."
+        )
+        assertFalse(reqRes.isMoneyReceived)
+    }
+
+    @Test
+    fun `ignores pre approved loan spam`() {
+        val loanRes = MoneyReceivedParser.parse(
+            sender = "AX-LOAN-P",
+            body = "Pre-approved loan of Rs. 50,000 credited to your account in 2 mins!"
+        )
+        assertFalse(loanRes.isMoneyReceived)
+    }
+}
