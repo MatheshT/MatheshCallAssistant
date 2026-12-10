@@ -51,8 +51,8 @@ fun AppHeader(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "${ownerName.uppercase()} CALL AI",
-                        fontSize = 16.sp,
+                        text = "${ownerName.uppercase()} POWER HOUSE",
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = FontFamily.Monospace,
                         color = palette.textPrimary
