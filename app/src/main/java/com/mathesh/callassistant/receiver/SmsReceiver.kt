@@ -9,9 +9,8 @@ import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.MoneyTransactionEntity
 import com.mathesh.callassistant.data.SpamRuleEntity
-import com.mathesh.callassistant.detector.CallerIntentClassifier
-import com.mathesh.callassistant.detector.MoneyReceivedParser
-import com.mathesh.callassistant.detector.SpamSmsDetector
+import com.mathesh.callassistant.detector.*
+import com.mathesh.callassistant.service.LoudAlertService
 import com.mathesh.callassistant.util.ContactHelper
 import com.mathesh.callassistant.util.MoneyVoiceAnnouncer
 import com.mathesh.callassistant.util.NotificationHelper
@@ -50,25 +49,32 @@ class SmsReceiver : BroadcastReceiver() {
         val db = CallAssistantApp.instance.database
         val now = System.currentTimeMillis()
         val contactName = ContactHelper.getContactName(context, senderNumber)
-        val displayName = contactName ?: senderNumber
+        val priorities = db.topPriorityDao().getAllPrioritiesSync()
+        val priorityMatch = PriorityMatcher.findMatch(senderNumber, contactName, priorities)
+        val displayName = contactName ?: priorityMatch?.displayName ?: senderNumber
+
+        val loudScheduleOk = prefs.loudAlertEnabled && ScheduleHelper.isWithinSchedule(
+            prefs.loudScheduleEnabled,
+            prefs.loudScheduleStartHour,
+            prefs.loudScheduleEndHour
+        )
 
         // 1. Check Money Received Alert first
         if (prefs.moneyAlertsEnabled) {
             val moneyResult = MoneyReceivedParser.parse(senderNumber, fullMessage)
             if (moneyResult.isMoneyReceived && moneyResult.amount >= prefs.moneyMinAlertAmount) {
-                db.moneyTransactionDao().insert(
-                    MoneyTransactionEntity(
-                        amount = moneyResult.amount,
-                        formattedAmount = moneyResult.formattedAmount,
-                        currency = moneyResult.currency,
-                        senderSource = moneyResult.senderSource,
-                        paymentMethod = moneyResult.paymentMethod,
-                        referenceId = moneyResult.referenceId,
-                        smsSender = senderNumber,
-                        rawMessage = fullMessage,
-                        timestamp = now
-                    )
+                val txn = MoneyTransactionEntity(
+                    amount = moneyResult.amount,
+                    formattedAmount = moneyResult.formattedAmount,
+                    currency = moneyResult.currency,
+                    senderSource = moneyResult.senderSource,
+                    paymentMethod = moneyResult.paymentMethod,
+                    referenceId = moneyResult.referenceId,
+                    smsSender = senderNumber,
+                    rawMessage = fullMessage,
+                    timestamp = now
                 )
+                db.moneyTransactionDao().insert(txn)
                 NotificationHelper.showMoneyReceivedNotification(
                     context = context,
                     formattedAmount = moneyResult.formattedAmount,
@@ -77,6 +83,20 @@ class SmsReceiver : BroadcastReceiver() {
                     referenceId = moneyResult.referenceId,
                     privacyMode = prefs.moneyPrivacyMode
                 )
+
+                val moneyPriorityMatch = PriorityMatcher.findMoneyMatch(txn, priorities)
+                val shouldRingForMoney = loudScheduleOk && (
+                    prefs.loudOnAllMoney ||
+                        (prefs.loudOnPriorityMoney && moneyPriorityMatch != null && moneyPriorityMatch.loudAlertEnabled)
+                    )
+                if (shouldRingForMoney) {
+                    LoudAlertService.trigger(
+                        context = context,
+                        title = "MONEY RECEIVED: ${moneyResult.formattedAmount}",
+                        subtitle = "From ${moneyResult.senderSource} (${moneyResult.paymentMethod})"
+                    )
+                }
+
                 if (prefs.moneyVoiceReadoutEnabled) {
                     MoneyVoiceAnnouncer.speak(
                         context = context,
@@ -89,8 +109,8 @@ class SmsReceiver : BroadcastReceiver() {
             }
         }
 
-        // 2. Check Spam SMS Detection
-        if (prefs.spamDetectionEnabled) {
+        // 2. Check Spam SMS Detection (Top Priority bypasses spam block)
+        if (priorityMatch == null && prefs.spamDetectionEnabled) {
             val ruleDao = db.spamRuleDao()
             val blockedSenders = ruleDao.getValuesByType(SpamRuleEntity.TYPE_BLOCK_NUMBER).toSet()
             val blockedKeywords = ruleDao.getValuesByType(SpamRuleEntity.TYPE_BLOCK_KEYWORD).toSet()
@@ -130,8 +150,12 @@ class SmsReceiver : BroadcastReceiver() {
             }
         }
 
-        // 3. Normal Caller Reply SMS + Smart Intent Classification
+        // 3. Normal / Top Priority Caller Reply SMS + Intent Classification
         val intentResult = CallerIntentClassifier.classify(fullMessage)
+        val isTopPriority = priorityMatch != null
+        val isUrgent = intentResult.isUrgent || isTopPriority
+        val tag = if (isTopPriority) "VIP" else intentResult.tag
+
         val dao = db.callLogDao()
         val existing = dao.getLatestLogForNumber(senderNumber)
 
@@ -141,23 +165,31 @@ class SmsReceiver : BroadcastReceiver() {
                     callerReplyMessage = fullMessage,
                     replyTimestamp = now,
                     status = "REPLIED",
-                    intentTag = intentResult.tag,
-                    isUrgent = existing.isUrgent || intentResult.isUrgent
+                    intentTag = tag,
+                    isUrgent = existing.isUrgent || isUrgent
                 )
             )
         } else {
             dao.insert(
                 CallLogEntity(
                     phoneNumber = senderNumber,
-                    contactName = contactName,
+                    contactName = contactName ?: priorityMatch?.displayName,
                     timestamp = now,
                     callType = "SMS",
                     callerReplyMessage = fullMessage,
                     replyTimestamp = now,
                     status = "REPLIED",
-                    intentTag = intentResult.tag,
-                    isUrgent = intentResult.isUrgent
+                    intentTag = tag,
+                    isUrgent = isUrgent
                 )
+            )
+        }
+
+        if (isTopPriority && priorityMatch!!.loudAlertEnabled && loudScheduleOk && prefs.loudOnPrioritySms) {
+            LoudAlertService.trigger(
+                context = context,
+                title = "VIP MESSAGE: $displayName",
+                subtitle = fullMessage.take(80)
             )
         }
 
@@ -167,8 +199,8 @@ class SmsReceiver : BroadcastReceiver() {
             phoneNumber = senderNumber,
             message = fullMessage,
             ownerName = prefs.ownerName,
-            intentTag = intentResult.tag,
-            isUrgent = intentResult.isUrgent
+            intentTag = tag,
+            isUrgent = isUrgent
         )
     }
 
