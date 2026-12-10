@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,6 +36,7 @@ import com.mathesh.callassistant.ui.components.BrutalCard
 import com.mathesh.callassistant.ui.components.BrutalCompactButton
 import com.mathesh.callassistant.ui.components.BrutalSectionHeader
 import com.mathesh.callassistant.ui.theme.*
+import com.mathesh.callassistant.util.PhoneController
 import com.mathesh.callassistant.util.PreferenceHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -117,6 +119,42 @@ fun OptionsScreen(
                             },
                             containerColor = Color.White
                         )
+                    }
+                }
+            }
+        }
+
+        // 0b. Quick Phone Sound Mode Switcher (Silent / Vibrate -> Normal)
+        item {
+            var ringerMode by remember { mutableStateOf(PhoneController.getCurrentRingerMode(context)) }
+            BrutalCard(backgroundColor = palette.surface) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    BrutalSectionHeader("Phone Ringer Mode ($ringerMode)", BrutalLime, Icons.AutoMirrored.Filled.VolumeUp)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Switch your mobile from Silent or Vibrate straight back to Normal Ring mode.",
+                        color = palette.textSecondary,
+                        fontSize = 11.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "NORMAL" to BrutalLime,
+                            "VIBRATE" to BrutalCyan,
+                            "SILENT" to BrutalRed
+                        ).forEach { (mode, color) ->
+                            val selected = ringerMode == mode
+                            BrutalCompactButton(
+                                text = mode,
+                                onClick = {
+                                    val msg = PhoneController.setRingerMode(context, mode, prefs.loudAlertVolumePercent)
+                                    ringerMode = PhoneController.getCurrentRingerMode(context)
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                },
+                                containerColor = if (selected) color else palette.surfaceAlt,
+                                contentColor = if (selected) Color(0xFF111111) else palette.textPrimary
+                            )
+                        }
                     }
                 }
             }
@@ -507,14 +545,14 @@ fun OptionsScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                "MATHESH CALL ASSISTANT",
+                                "MATHESH POWER HOUSE",
                                 fontWeight = FontWeight.Black,
                                 fontFamily = FontFamily.Monospace,
                                 color = palette.textPrimary,
                                 fontSize = 14.sp
                             )
                             Text(
-                                "v4.0 PRIORITY COMMAND EDITION",
+                                "v4.1 PRIORITY & RINGER EDITION",
                                 color = palette.textSecondary,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp
