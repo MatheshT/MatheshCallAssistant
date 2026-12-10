@@ -1,15 +1,18 @@
 package com.mathesh.callassistant.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mathesh.callassistant.ui.theme.*
+import com.mathesh.callassistant.ui.theme.BrutalCyan
+import com.mathesh.callassistant.ui.theme.BrutalRed
+import com.mathesh.callassistant.ui.theme.BrutalYellow
 
 @Composable
 fun PermissionBanner(
@@ -19,49 +22,12 @@ fun PermissionBanner(
     onRequestCallScreeningRole: () -> Unit
 ) {
     if (!hasPermissions) {
-        Card(
+        BrutalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 4.dp),
-            colors = CardDefaults.cardColors(containerColor = CoralRed.copy(alpha = 0.2f)),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "Permissions Needed",
-                        fontWeight = FontWeight.Bold,
-                        color = TextWhite,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        "Allow Phone, SMS, Contacts & Notifications to detect calls, spam & money credits.",
-                        fontSize = 11.sp,
-                        color = TextMuted
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    onClick = onRequestPermissions,
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralRed)
-                ) {
-                    Text("Grant", fontSize = 12.sp)
-                }
-            }
-        }
-    } else if (!isCallScreeningRoleHeld) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            colors = CardDefaults.cardColors(containerColor = BrandBlue.copy(alpha = 0.2f)),
-            shape = RoundedCornerShape(12.dp)
+            backgroundColor = BrutalRed,
+            shadowOffset = 3.dp
         ) {
             Row(
                 modifier = Modifier
@@ -72,21 +38,61 @@ fun PermissionBanner(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Enable Live Spam Call Shield",
-                        fontWeight = FontWeight.Bold,
-                        color = TextWhite,
-                        fontSize = 13.sp
+                        "PERMISSIONS REQUIRED",
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        color = Color(0xFF111111),
+                        fontSize = 12.sp
                     )
                     Text(
-                        "Set as Caller ID & Spam App to auto-block spam calls before they ring.",
+                        "Grant Phone, SMS, Contacts & Notifications to activate all detectors.",
                         fontSize = 11.sp,
-                        color = TextMuted
+                        color = Color(0xFF111111)
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                OutlinedButton(onClick = onRequestCallScreeningRole) {
-                    Text("Enable", fontSize = 11.sp, color = BrandCyan)
+                BrutalCompactButton(
+                    text = "GRANT",
+                    onClick = onRequestPermissions,
+                    containerColor = BrutalYellow
+                )
+            }
+        }
+    } else if (!isCallScreeningRoleHeld) {
+        BrutalCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            backgroundColor = BrutalCyan,
+            shadowOffset = 3.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "LIVE CALL SHIELD READY",
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        color = Color(0xFF111111),
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        "Set as Caller ID & Spam App to block spam before it rings.",
+                        fontSize = 11.sp,
+                        color = Color(0xFF111111)
+                    )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
+                BrutalCompactButton(
+                    text = "ENABLE",
+                    onClick = onRequestCallScreeningRole,
+                    containerColor = BrutalYellow
+                )
             }
         }
     }
