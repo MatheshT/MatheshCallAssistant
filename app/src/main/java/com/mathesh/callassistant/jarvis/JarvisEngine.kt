@@ -30,6 +30,8 @@ sealed interface JarvisAction {
     data class SetAlarm(val hour: Int, val minute: Int) : JarvisAction
     data class SetTimer(val seconds: Int) : JarvisAction
     data class OpenApp(val appQuery: String) : JarvisAction
+    data class TestLoudAlert(val title: String) : JarvisAction
+    data object StopLoudAlert : JarvisAction
 }
 
 data class JarvisResponse(
@@ -132,6 +134,24 @@ object JarvisEngine {
                 speechText = "Checking battery.",
                 badge = "POWER",
                 action = JarvisAction.CheckBattery
+            )
+        }
+
+        // 2b. Loud Alert Control
+        if (containsAny(lower, "stop loud", "stop alert", "stop ring", "silence alarm")) {
+            return JarvisResponse(
+                reply = "Stopping loud priority ring...",
+                speechText = "Loud alert stopped.",
+                badge = "PRIORITY",
+                action = JarvisAction.StopLoudAlert
+            )
+        }
+        if (containsAny(lower, "test loud", "ring loud", "loud alert")) {
+            return JarvisResponse(
+                reply = "Triggering silent-bypass loud ring test...",
+                speechText = "Testing loud priority alert.",
+                badge = "PRIORITY",
+                action = JarvisAction.TestLoudAlert("JARVIS LOUD ALERT TEST")
             )
         }
 
