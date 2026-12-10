@@ -16,6 +16,10 @@ class PreferenceHelper(context: Context) {
         get() = prefs.getString(KEY_OWNER_NAME, "Mathesh") ?: "Mathesh"
         set(value) = prefs.edit().putString(KEY_OWNER_NAME, value).apply()
 
+    var brutalDarkMode: Boolean
+        get() = prefs.getBoolean(KEY_BRUTAL_DARK_MODE, false)
+        set(value) = prefs.edit().putBoolean(KEY_BRUTAL_DARK_MODE, value).apply()
+
     var autoReplyEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_REPLY_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_REPLY_ENABLED, value).apply()
@@ -23,6 +27,22 @@ class PreferenceHelper(context: Context) {
     var autoReplyContactsOnly: Boolean
         get() = prefs.getBoolean(KEY_AUTO_REPLY_CONTACTS_ONLY, false)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_REPLY_CONTACTS_ONLY, value).apply()
+
+    var scheduleEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SCHEDULE_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_SCHEDULE_ENABLED, value).apply()
+
+    var scheduleStartHour: Int
+        get() = prefs.getInt(KEY_SCHEDULE_START_HOUR, 22)
+        set(value) = prefs.edit().putInt(KEY_SCHEDULE_START_HOUR, value).apply()
+
+    var scheduleEndHour: Int
+        get() = prefs.getInt(KEY_SCHEDULE_END_HOUR, 7)
+        set(value) = prefs.edit().putInt(KEY_SCHEDULE_END_HOUR, value).apply()
+
+    var urgentRepeatDetection: Boolean
+        get() = prefs.getBoolean(KEY_URGENT_REPEAT_DETECTION, true)
+        set(value) = prefs.edit().putBoolean(KEY_URGENT_REPEAT_DETECTION, value).apply()
 
     var replyMessage: String
         get() = prefs.getString(KEY_REPLY_MESSAGE, DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE
@@ -52,6 +72,10 @@ class PreferenceHelper(context: Context) {
         get() = prefs.getBoolean(KEY_MONEY_ALERTS_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_MONEY_ALERTS_ENABLED, value).apply()
 
+    var moneyMinAlertAmount: Int
+        get() = prefs.getInt(KEY_MONEY_MIN_AMOUNT, 0)
+        set(value) = prefs.edit().putInt(KEY_MONEY_MIN_AMOUNT, value).apply()
+
     var moneyVoiceReadoutEnabled: Boolean
         get() = prefs.getBoolean(KEY_MONEY_VOICE_READOUT, false)
         set(value) = prefs.edit().putBoolean(KEY_MONEY_VOICE_READOUT, value).apply()
@@ -71,8 +95,13 @@ class PreferenceHelper(context: Context) {
     companion object {
         private const val KEY_ASSISTANT_ENABLED = "key_assistant_enabled"
         private const val KEY_OWNER_NAME = "key_owner_name"
+        private const val KEY_BRUTAL_DARK_MODE = "key_brutal_dark_mode"
         private const val KEY_AUTO_REPLY_ENABLED = "key_auto_reply_enabled"
         private const val KEY_AUTO_REPLY_CONTACTS_ONLY = "key_auto_reply_contacts_only"
+        private const val KEY_SCHEDULE_ENABLED = "key_schedule_enabled"
+        private const val KEY_SCHEDULE_START_HOUR = "key_schedule_start_hour"
+        private const val KEY_SCHEDULE_END_HOUR = "key_schedule_end_hour"
+        private const val KEY_URGENT_REPEAT_DETECTION = "key_urgent_repeat_detection"
         private const val KEY_REPLY_MESSAGE = "key_reply_message"
         private const val KEY_COOLDOWN_MINUTES = "key_cooldown_minutes"
         private const val KEY_SPAM_DETECTION_ENABLED = "key_spam_detection_enabled"
@@ -80,6 +109,7 @@ class PreferenceHelper(context: Context) {
         private const val KEY_AUTO_REJECT_SPAM = "key_auto_reject_spam"
         private const val KEY_BLOCK_UNKNOWN_INTL = "key_block_unknown_intl"
         private const val KEY_MONEY_ALERTS_ENABLED = "key_money_alerts_enabled"
+        private const val KEY_MONEY_MIN_AMOUNT = "key_money_min_amount"
         private const val KEY_MONEY_VOICE_READOUT = "key_money_voice_readout"
         private const val KEY_MONEY_PRIVACY_MODE = "key_money_privacy_mode"
 
