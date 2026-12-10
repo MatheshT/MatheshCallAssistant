@@ -10,17 +10,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.mathesh.callassistant.ui.HomeScreen
 import com.mathesh.callassistant.ui.theme.MatheshCallAssistantTheme
+import com.mathesh.callassistant.util.PreferenceHelper
 
 class MainActivity : ComponentActivity() {
 
     private var hasAllPermissions by mutableStateOf(false)
     private var isCallScreeningRoleHeld by mutableStateOf(false)
-    private var initialTab by mutableStateOf(0)
+    private var initialTab by mutableIntStateOf(0)
+    private var brutalDarkMode by mutableStateOf(false)
 
     private val requiredPermissions: Array<String>
         get() {
@@ -51,15 +54,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initialTab = tabFromIntent(intent)
+        brutalDarkMode = PreferenceHelper(this).brutalDarkMode
         checkPermissions()
         checkCallScreeningRole()
 
         setContent {
-            MatheshCallAssistantTheme {
+            MatheshCallAssistantTheme(darkTheme = brutalDarkMode) {
                 HomeScreen(
                     hasPermissions = hasAllPermissions,
                     isCallScreeningRoleHeld = isCallScreeningRoleHeld,
                     initialTab = initialTab,
+                    brutalDarkMode = brutalDarkMode,
+                    onBrutalDarkModeChanged = { brutalDarkMode = it },
                     onRequestPermissions = { requestPermissions() },
                     onRequestCallScreeningRole = { requestCallScreeningRole() }
                 )
