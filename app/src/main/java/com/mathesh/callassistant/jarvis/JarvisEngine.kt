@@ -32,6 +32,7 @@ sealed interface JarvisAction {
     data class OpenApp(val appQuery: String) : JarvisAction
     data class TestLoudAlert(val title: String) : JarvisAction
     data object StopLoudAlert : JarvisAction
+    data class SetRingerMode(val mode: String) : JarvisAction
 }
 
 data class JarvisResponse(
@@ -152,6 +153,32 @@ object JarvisEngine {
                 speechText = "Testing loud priority alert.",
                 badge = "PRIORITY",
                 action = JarvisAction.TestLoudAlert("JARVIS LOUD ALERT TEST")
+            )
+        }
+
+        // 2c. Phone Sound / Ringer Mode Control (Silent / Vibrate -> Normal)
+        if (containsAny(lower, "normal mode", "ring mode", "ringer normal", "unmute phone", "sound on", "loud mode")) {
+            return JarvisResponse(
+                reply = "Switching phone to NORMAL Ring mode...",
+                speechText = "Switching phone to normal ring mode.",
+                badge = "RINGER",
+                action = JarvisAction.SetRingerMode("NORMAL")
+            )
+        }
+        if (containsAny(lower, "vibrate mode", "switch to vibrate", "phone vibrate")) {
+            return JarvisResponse(
+                reply = "Switching phone to VIBRATE mode...",
+                speechText = "Switching phone to vibrate mode.",
+                badge = "RINGER",
+                action = JarvisAction.SetRingerMode("VIBRATE")
+            )
+        }
+        if (containsAny(lower, "silent mode", "switch to silent", "phone silent")) {
+            return JarvisResponse(
+                reply = "Switching phone to SILENT mode...",
+                speechText = "Switching phone to silent mode.",
+                badge = "RINGER",
+                action = JarvisAction.SetRingerMode("SILENT")
             )
         }
 
