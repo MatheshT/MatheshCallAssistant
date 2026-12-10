@@ -1,17 +1,11 @@
 package com.mathesh.callassistant.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.PhoneMissed
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -21,76 +15,74 @@ import com.mathesh.callassistant.ui.theme.*
 @Composable
 fun StatsRow(
     totalCalls: Int,
-    repliesCount: Int,
+    urgentCount: Int,
     spamCount: Int,
     formattedMoneyTotal: String
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        StatCard(
-            title = "Missed",
+        BrutalStatTile(
+            label = "CALLS",
             value = totalCalls.toString(),
-            icon = Icons.AutoMirrored.Filled.PhoneMissed,
-            accentColor = BrandBlue,
+            bgColor = BrutalCyan,
             modifier = Modifier.weight(1f)
         )
-        StatCard(
-            title = "Replies",
-            value = repliesCount.toString(),
-            icon = Icons.AutoMirrored.Filled.Chat,
-            accentColor = EmeraldGreen,
+        BrutalStatTile(
+            label = "URGENT",
+            value = urgentCount.toString(),
+            bgColor = BrutalYellow,
             modifier = Modifier.weight(1f)
         )
-        StatCard(
-            title = "Spam",
+        BrutalStatTile(
+            label = "SPAM",
             value = spamCount.toString(),
-            icon = Icons.Default.Shield,
-            accentColor = CoralRed,
+            bgColor = BrutalRed,
             modifier = Modifier.weight(1f)
         )
-        StatCard(
-            title = "Money In",
+        BrutalStatTile(
+            label = "MONEY",
             value = formattedMoneyTotal,
-            icon = Icons.Default.AccountBalanceWallet,
-            accentColor = AccentAmber,
-            modifier = Modifier.weight(1.25f)
+            bgColor = BrutalLime,
+            modifier = Modifier.weight(1.3f)
         )
     }
 }
 
 @Composable
-fun StatCard(
-    title: String,
+private fun BrutalStatTile(
+    label: String,
     value: String,
-    icon: ImageVector,
-    accentColor: Color,
+    bgColor: Color,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    BrutalCard(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = CardBackground),
-        shape = RoundedCornerShape(12.dp)
+        backgroundColor = bgColor,
+        shadowOffset = 3.dp,
+        cornerRadius = 6.dp,
+        borderWidth = 2.dp
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.height(4.dp))
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)) {
             Text(
-                text = value,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextWhite,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                text = label,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Black,
+                fontFamily = FontFamily.Monospace,
+                color = Color(0xFF111111),
+                maxLines = 1
             )
             Text(
-                text = title,
-                fontSize = 10.sp,
-                color = TextMuted,
-                maxLines = 1
+                text = value,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Black,
+                fontFamily = FontFamily.Monospace,
+                color = Color(0xFF111111),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
