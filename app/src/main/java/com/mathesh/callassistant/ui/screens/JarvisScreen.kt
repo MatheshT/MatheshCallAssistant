@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +44,7 @@ import com.mathesh.callassistant.ui.components.BrutalCompactButton
 import com.mathesh.callassistant.ui.components.BrutalSectionHeader
 import com.mathesh.callassistant.ui.theme.*
 import com.mathesh.callassistant.util.JarvisVoiceHelper
+import com.mathesh.callassistant.util.PhoneController
 import com.mathesh.callassistant.util.PreferenceHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,18 +92,21 @@ fun JarvisScreen(
         )
     }
 
-    fun executeAction(response: JarvisResponse) {
-        when (val act = response.action) {
+    fun executeAction(response: JarvisResponse): String? {
+        return when (val act = response.action) {
             is JarvisAction.SetAssistantEnabled -> {
                 prefs.isAssistantEnabled = act.enabled
                 onAssistantEnabledChanged(act.enabled)
+                null
             }
             is JarvisAction.SetReplyPreset -> {
                 prefs.replyMessage = act.template
+                null
             }
             is JarvisAction.SetDarkTheme -> {
                 prefs.brutalDarkMode = act.dark
                 onBrutalDarkModeChanged(act.dark)
+                null
             }
             is JarvisAction.BlockNumber -> {
                 coroutineScope.launch(Dispatchers.IO) {
@@ -115,6 +118,7 @@ fun JarvisScreen(
                         )
                     )
                 }
+                null
             }
             is JarvisAction.WhitelistNumber -> {
                 coroutineScope.launch(Dispatchers.IO) {
@@ -126,16 +130,29 @@ fun JarvisScreen(
                         )
                     )
                 }
+                null
             }
             is JarvisAction.ClearSpamLogs -> {
                 coroutineScope.launch(Dispatchers.IO) {
                     CallAssistantApp.instance.database.callLogDao().clearSpamLogs()
                 }
+                null
             }
             is JarvisAction.SpeakText -> {
                 voiceHelper.speak(act.text)
+                null
             }
-            JarvisAction.None -> Unit
+            // Full Phone Control Execution
+            JarvisAction.CheckBattery -> PhoneController.getBatteryStatus(context)
+            is JarvisAction.MakeCall -> PhoneController.makePhoneCall(context, act.target)
+            is JarvisAction.SendSms -> PhoneController.sendSmsToContact(context, act.target, act.message)
+            is JarvisAction.ToggleFlashlight -> PhoneController.setFlashlight(context, act.enable)
+            is JarvisAction.SetBrightness -> PhoneController.setScreenBrightness(context, act.percent)
+            is JarvisAction.AdjustVolume -> PhoneController.adjustVolume(context, act.mode)
+            is JarvisAction.SetAlarm -> PhoneController.setAlarm(context, act.hour, act.minute)
+            is JarvisAction.SetTimer -> PhoneController.setTimer(context, act.seconds)
+            is JarvisAction.OpenApp -> PhoneController.openAppOrPanel(context, act.appQuery)
+            JarvisAction.None -> null
         }
     }
 
@@ -157,18 +174,21 @@ fun JarvisScreen(
             spamLogs = spamLogs,
             transactions = transactions
         )
+        val actionOutput = executeAction(res)
+        val finalReply = actionOutput ?: res.reply
+        val finalSpeech = actionOutput ?: res.speechText
+
         messages.add(
             JarvisChatItem(
                 id = System.nanoTime() + 1L,
                 isUser = false,
-                text = res.reply,
+                text = finalReply,
                 badge = res.badge,
-                speechText = res.speechText
+                speechText = finalSpeech
             )
         )
-        executeAction(res)
         if (voiceEnabled && res.action !is JarvisAction.SpeakText) {
-            voiceHelper.speak(res.speechText)
+            voiceHelper.speak(finalSpeech)
         }
         inputText = ""
         coroutineScope.launch {
@@ -194,7 +214,6 @@ fun JarvisScreen(
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        // Jarvis Command Deck Header
         BrutalCard(backgroundColor = BrutalYellow, shadowOffset = 3.dp) {
             Column(modifier = Modifier.padding(10.dp)) {
                 Row(
@@ -202,7 +221,7 @@ fun JarvisScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BrutalSectionHeader("Jarvis Offline AI", BrutalLime, Icons.Default.AutoAwesome)
+                    BrutalSectionHeader("Jarvis Full Control", BrutalLime, Icons.Default.AutoAwesome)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         BrutalCompactButton(
                             text = if (voiceEnabled) "Voice ON" else "Muted",
@@ -227,12 +246,15 @@ fun JarvisScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(
-                        "Daily briefing",
+                        "What time is it?",
+                        "Battery status",
+                        "Flashlight ON",
+                        "Flashlight OFF",
+                        "Open Camera",
+                        "WiFi panel",
                         "Money today",
                         "Urgent calls",
-                        "Meeting mode",
-                        "Driving mode",
-                        "Spam summary"
+                        "Meeting mode"
                     ).forEach { prompt ->
                         BrutalCompactButton(
                             text = prompt,
@@ -246,7 +268,6 @@ fun JarvisScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Chat Transcript
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),
@@ -291,7 +312,6 @@ fun JarvisScreen(
             }
         }
 
-        // Bottom Input + Mic + Send Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -302,7 +322,7 @@ fun JarvisScreen(
             OutlinedTextField(
                 value = inputText,
                 onValueChange = { inputText = it },
-                placeholder = { Text("Ask Jarvis or give a command...", fontSize = 12.sp) },
+                placeholder = { Text("Try: Call Karthik, Time, Flashlight ON...", fontSize = 12.sp) },
                 modifier = Modifier.weight(1f),
                 singleLine = true
             )
