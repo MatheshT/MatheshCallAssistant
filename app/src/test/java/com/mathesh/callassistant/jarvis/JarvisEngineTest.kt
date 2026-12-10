@@ -132,5 +132,11 @@ class JarvisEngineTest {
 
         val openApp = JarvisEngine.processCommand("Open WhatsApp", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
         assertEquals(JarvisAction.OpenApp("WhatsApp"), openApp.action)
+
+        val loudTest = JarvisEngine.processCommand("Test loud alert", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertTrue(loudTest.action is JarvisAction.TestLoudAlert)
+
+        val loudStop = JarvisEngine.processCommand("Stop loud alert", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.StopLoudAlert, loudStop.action)
     }
 }
