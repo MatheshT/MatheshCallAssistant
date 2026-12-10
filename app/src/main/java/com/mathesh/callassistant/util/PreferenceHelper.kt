@@ -84,6 +84,47 @@ class PreferenceHelper(context: Context) {
         get() = prefs.getBoolean(KEY_MONEY_PRIVACY_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_MONEY_PRIVACY_MODE, value).apply()
 
+    // Top Priority & Silent/Vibrate Bypass Loud Alert Settings
+    var loudAlertEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOUD_ALERT_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_LOUD_ALERT_ENABLED, value).apply()
+
+    var loudAlertDurationSeconds: Int
+        get() = prefs.getInt(KEY_LOUD_ALERT_DURATION_SEC, 15)
+        set(value) = prefs.edit().putInt(KEY_LOUD_ALERT_DURATION_SEC, value).apply()
+
+    var loudAlertVolumePercent: Int
+        get() = prefs.getInt(KEY_LOUD_ALERT_VOLUME_PCT, 100)
+        set(value) = prefs.edit().putInt(KEY_LOUD_ALERT_VOLUME_PCT, value).apply()
+
+    var loudOnPriorityCall: Boolean
+        get() = prefs.getBoolean(KEY_LOUD_ON_PRIORITY_CALL, true)
+        set(value) = prefs.edit().putBoolean(KEY_LOUD_ON_PRIORITY_CALL, value).apply()
+
+    var loudOnPrioritySms: Boolean
+        get() = prefs.getBoolean(KEY_LOUD_ON_PRIORITY_SMS, true)
+        set(value) = prefs.edit().putBoolean(KEY_LOUD_ON_PRIORITY_SMS, value).apply()
+
+    var loudOnPriorityMoney: Boolean
+        get() = prefs.getBoolean(KEY_LOUD_ON_PRIORITY_MONEY, true)
+        set(value) = prefs.edit().putBoolean(KEY_LOUD_ON_PRIORITY_MONEY, value).apply()
+
+    var loudOnAllMoney: Boolean
+        get() = prefs.getBoolean(KEY_LOUD_ON_ALL_MONEY, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOUD_ON_ALL_MONEY, value).apply()
+
+    var loudScheduleEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOUD_SCHEDULE_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOUD_SCHEDULE_ENABLED, value).apply()
+
+    var loudScheduleStartHour: Int
+        get() = prefs.getInt(KEY_LOUD_SCHEDULE_START, 22)
+        set(value) = prefs.edit().putInt(KEY_LOUD_SCHEDULE_START, value).apply()
+
+    var loudScheduleEndHour: Int
+        get() = prefs.getInt(KEY_LOUD_SCHEDULE_END, 7)
+        set(value) = prefs.edit().putInt(KEY_LOUD_SCHEDULE_END, value).apply()
+
     fun getLastSmsSentTime(phoneNumber: String): Long {
         return prefs.getLong("last_sms_$phoneNumber", 0L)
     }
@@ -112,6 +153,16 @@ class PreferenceHelper(context: Context) {
         private const val KEY_MONEY_MIN_AMOUNT = "key_money_min_amount"
         private const val KEY_MONEY_VOICE_READOUT = "key_money_voice_readout"
         private const val KEY_MONEY_PRIVACY_MODE = "key_money_privacy_mode"
+        private const val KEY_LOUD_ALERT_ENABLED = "key_loud_alert_enabled"
+        private const val KEY_LOUD_ALERT_DURATION_SEC = "key_loud_alert_duration_sec"
+        private const val KEY_LOUD_ALERT_VOLUME_PCT = "key_loud_alert_volume_pct"
+        private const val KEY_LOUD_ON_PRIORITY_CALL = "key_loud_on_priority_call"
+        private const val KEY_LOUD_ON_PRIORITY_SMS = "key_loud_on_priority_sms"
+        private const val KEY_LOUD_ON_PRIORITY_MONEY = "key_loud_on_priority_money"
+        private const val KEY_LOUD_ON_ALL_MONEY = "key_loud_on_all_money"
+        private const val KEY_LOUD_SCHEDULE_ENABLED = "key_loud_schedule_enabled"
+        private const val KEY_LOUD_SCHEDULE_START = "key_loud_schedule_start"
+        private const val KEY_LOUD_SCHEDULE_END = "key_loud_schedule_end"
 
         const val DEFAULT_MESSAGE =
             "Hi {caller}, {owner} is not able to answer right now. What message would you like to leave? Please reply to this SMS and I will inform {owner}."
