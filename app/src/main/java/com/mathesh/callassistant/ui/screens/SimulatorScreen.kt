@@ -20,6 +20,7 @@ import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.MoneyTransactionEntity
 import com.mathesh.callassistant.detector.*
+import com.mathesh.callassistant.service.LoudAlertService
 import com.mathesh.callassistant.ui.components.BrutalButton
 import com.mathesh.callassistant.ui.components.BrutalCard
 import com.mathesh.callassistant.ui.components.BrutalCompactButton
@@ -140,6 +141,21 @@ fun SimulatorScreen(context: Context) {
                         },
                         containerColor = BrutalYellow,
                         icon = Icons.Default.PriorityHigh
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    BrutalButton(
+                        text = "Simulate VIP Loud Alert (${prefs.loudAlertDurationSeconds}s)",
+                        onClick = {
+                            LoudAlertService.trigger(
+                                context = context,
+                                title = "VIP CALL: $simName",
+                                subtitle = "Silent/Vibrate bypass test from $simPhone"
+                            )
+                            Toast.makeText(context, "Playing Loud VIP Alert (${prefs.loudAlertDurationSeconds}s)", Toast.LENGTH_SHORT).show()
+                        },
+                        containerColor = BrutalRed,
+                        icon = Icons.Default.NotificationsActive
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
