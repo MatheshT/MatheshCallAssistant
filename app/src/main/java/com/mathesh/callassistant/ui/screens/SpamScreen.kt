@@ -3,20 +3,24 @@ package com.mathesh.callassistant.ui.screens
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -24,6 +28,9 @@ import androidx.compose.ui.unit.sp
 import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.SpamRuleEntity
+import com.mathesh.callassistant.ui.components.BrutalBadge
+import com.mathesh.callassistant.ui.components.BrutalCard
+import com.mathesh.callassistant.ui.components.BrutalCompactButton
 import com.mathesh.callassistant.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,63 +39,83 @@ import java.util.*
 
 @Composable
 fun SpamScreen(spamLogs: List<CallLogEntity>, context: Context) {
+    val palette = LocalBrutalPalette.current
     val coroutineScope = rememberCoroutineScope()
 
-    if (spamLogs.isEmpty()) {
-        Box(
+    val spamCallsCount = remember(spamLogs) { spamLogs.count { it.callType != "SMS_SPAM" } }
+    val spamSmsCount = remember(spamLogs) { spamLogs.count { it.callType == "SMS_SPAM" } }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Spam Threat Summary Strip
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    Icons.Default.VerifiedUser,
-                    contentDescription = null,
-                    tint = EmeraldGreen,
-                    modifier = Modifier.size(48.dp)
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text("Spam Shield Clear", fontWeight = FontWeight.Bold, color = TextWhite)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    "Detected telemarketer calls, phishing links, and scam SMS messages will be quarantined here automatically.",
-                    color = TextMuted,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    } else {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${spamLogs.size} Spam Items Quarantined",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = CoralRed
-                )
-                TextButton(
+            BrutalBadge(
+                text = "CALLS BLOCKED: $spamCallsCount",
+                backgroundColor = BrutalRed
+            )
+            BrutalBadge(
+                text = "SMS BLOCKED: $spamSmsCount",
+                backgroundColor = BrutalOrange
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            if (spamLogs.isNotEmpty()) {
+                BrutalCompactButton(
+                    text = "Clear",
                     onClick = {
                         coroutineScope.launch(Dispatchers.IO) {
                             CallAssistantApp.instance.database.callLogDao().clearSpamLogs()
                         }
                         Toast.makeText(context, "Spam log cleared", Toast.LENGTH_SHORT).show()
+                    },
+                    containerColor = BrutalYellow
+                )
+            }
+        }
+
+        if (spamLogs.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                BrutalCard(backgroundColor = palette.surface) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            Icons.Default.VerifiedUser,
+                            contentDescription = null,
+                            tint = BrutalGreen,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            "SHIELD CLEAR — 0 THREATS",
+                            fontWeight = FontWeight.Black,
+                            fontFamily = FontFamily.Monospace,
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "Telemarketers, phishing links, KYC scams, and blocked callers are trapped here.",
+                            color = palette.textSecondary,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
                     }
-                ) {
-                    Text("Clear All", fontSize = 12.sp, color = TextMuted)
                 }
             }
-
+        } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(spamLogs, key = { it.id }) { log ->
@@ -128,7 +155,7 @@ fun SpamScreen(spamLogs: List<CallLogEntity>, context: Context) {
                                     )
                                 )
                             }
-                            Toast.makeText(context, "${log.phoneNumber} added to permanent blocklist", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "${log.phoneNumber} permanently blocked", Toast.LENGTH_SHORT).show()
                         },
                         onDelete = {
                             coroutineScope.launch(Dispatchers.IO) {
@@ -149,33 +176,34 @@ private fun SpamItemCard(
     onBlock: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val palette = LocalBrutalPalette.current
     val dateFormat = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
     val formattedTime = remember(log.timestamp) { dateFormat.format(Date(log.timestamp)) }
     val isSms = log.callType == "SMS_SPAM"
 
-    Card(
+    BrutalCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = CardBackground),
-        shape = RoundedCornerShape(14.dp)
+        backgroundColor = palette.surface
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(CoralRed.copy(alpha = 0.2f)),
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(BrutalRed)
+                            .border(2.dp, palette.border, RoundedCornerShape(5.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             if (isSms) Icons.Default.SmsFailed else Icons.Default.PhoneDisabled,
                             contentDescription = null,
-                            tint = CoralRed,
+                            tint = Color(0xFF111111),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -183,41 +211,27 @@ private fun SpamItemCard(
                     Column {
                         Text(
                             text = log.contactName ?: log.phoneNumber,
-                            fontWeight = FontWeight.Bold,
-                            color = TextWhite,
+                            fontWeight = FontWeight.Black,
+                            color = palette.textPrimary,
                             fontSize = 15.sp
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                color = CoralRed.copy(alpha = 0.22f),
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    text = "${log.spamCategory ?: "SPAM"} • ${log.spamScore}%",
-                                    color = CoralRed,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isSms) "SMS" else "Call",
-                                color = TextMuted,
-                                fontSize = 11.sp
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            BrutalBadge(
+                                text = "${log.spamCategory ?: "SPAM"} ${log.spamScore}%",
+                                backgroundColor = BrutalRed
+                            )
+                            BrutalBadge(
+                                text = if (isSms) "SMS" else "CALL",
+                                backgroundColor = BrutalYellow
                             )
                         }
                     }
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(text = formattedTime, color = TextMuted, fontSize = 11.sp)
-                    IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
-                        Icon(
-                            Icons.Default.DeleteOutline,
-                            contentDescription = "Delete",
-                            tint = TextMuted,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    Text(text = formattedTime, color = palette.textSecondary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                    IconButton(onClick = onDelete, modifier = Modifier.size(22.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Delete", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
                     }
                 }
             }
@@ -225,24 +239,27 @@ private fun SpamItemCard(
             if (!log.spamReason.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Reason: ${log.spamReason}",
-                    color = AccentAmber,
-                    fontSize = 12.sp
+                    text = "TRIGGER: ${log.spamReason}",
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp
                 )
             }
 
             if (!log.callerReplyMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(CardBackgroundElevated)
-                        .padding(10.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(palette.surfaceAlt)
+                        .border(1.5.dp, palette.border, RoundedCornerShape(4.dp))
+                        .padding(8.dp)
                 ) {
                     Text(
                         text = "\"${log.callerReplyMessage}\"",
-                        color = TextMuted,
+                        color = palette.textPrimary,
                         fontSize = 12.sp
                     )
                 }
@@ -253,27 +270,18 @@ private fun SpamItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
-                OutlinedButton(
+                BrutalCompactButton(
+                    text = "Not Spam",
                     onClick = onMarkSafe,
-                    modifier = Modifier.height(34.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp)
-                ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = EmeraldGreen, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Not Spam", fontSize = 11.sp, color = EmeraldGreen)
-                }
-                Button(
+                    containerColor = BrutalLime,
+                    icon = Icons.Default.CheckCircle
+                )
+                BrutalCompactButton(
+                    text = "Block Always",
                     onClick = onBlock,
-                    modifier = Modifier.height(34.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralRed),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp)
-                ) {
-                    Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Block Always", fontSize = 11.sp)
-                }
+                    containerColor = BrutalRed,
+                    icon = Icons.Default.Block
+                )
             }
         }
     }
