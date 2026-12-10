@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mathesh Call Assistant — AI Receptionist, Spam Shield & Money Alerts</title>
+  <style>
+    :root {
+      --canvas: #FFF8E7;
+      --surface: #FFFFFF;
+      --ink: #111111;
+      --yellow: #FFE600;
+      --lime: #86EFAC;
+      --cyan: #67E8F9;
+      --red: #FF5C5C;
+      --orange: #FF9F1C;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--canvas);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+    .card {
+      background: var(--surface);
+      border: 3px solid var(--ink);
+      border-radius: 6px;
+      box-shadow: 6px 6px 0 var(--ink);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .hero { background: var(--yellow); }
+    .badge {
+      display: inline-block;
+      background: var(--lime);
+      border: 2px solid var(--ink);
+      padding: 3px 10px;
+      font-weight: 900;
+      font-size: 12px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 32px; margin: 8px 0; font-weight: 900; text-transform: uppercase; }
+    h2 { font-size: 18px; margin: 0 0 10px; font-weight: 900; text-transform: uppercase; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 900;
+      padding: 12px 18px;
+      border: 3px solid var(--ink);
+      border-radius: 6px;
+      box-shadow: 4px 4px 0 var(--ink);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      text-transform: uppercase;
+    }
+    .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+    .btn-lime { background: var(--lime); }
+    .btn-cyan { background: var(--cyan); }
+    .btn-red { background: var(--red); }
+    .btn-orange { background: var(--orange); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .tag-cyan { background: var(--cyan); }
+    .tag-red { background: var(--red); }
+    .tag-lime { background: var(--lime); }
+    textarea {
+      width: 100%;
+      border: 2.5px solid var(--ink);
+      border-radius: 4px;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 13px;
+      margin-top: 6px;
+      margin-bottom: 10px;
+      background: #FFFDF7;
+    }
+    .output {
+      border: 2.5px solid var(--ink);
+      background: #FFFDF5;
+      padding: 12px;
+      border-radius: 4px;
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card hero">
+      <div class="badge">V3.0 NEO-BRUTALISM EDITION • ANDROID 8.0+</div>
+      <h1>Mathesh Call Assistant</h1>
+      <p>
+        Personal AI Missed-Call Receptionist, Spam Call &amp; SMS Shield, and Instant Money Received Notifier — built with Kotlin, Jetpack Compose &amp; Room.
+      </p>
+      <div class="btn-row">
+        <a class="btn btn-lime" href="https://github.com/MatheshT/MatheshCallAssistant/releases/latest/download/MatheshCallAssistant.apk">
+          ⬇ Download Live APK (v3.0.0)
+        </a>
+        <a class="btn btn-cyan" href="https://github.com/MatheshT/MatheshCallAssistant" target="_blank" rel="noopener">
+          View GitHub Repo
+        </a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card tag-cyan">
+        <h2>01 / AI Call Receptionist</h2>
+        <p>Detects missed &amp; rejected calls, sends automated SMS replies, classifies caller intent (URGENT, DELIVERY, WORK, CALLBACK), and escalates repeat callers.</p>
+      </div>
+      <div class="card tag-red">
+        <h2>02 / Spam Shield</h2>
+        <p>Flags 140/160 telemarketers, spoofed digits, KYC phishing links, and scam SMS. Supports Android CallScreeningService auto-reject &amp; custom blocklists.</p>
+      </div>
+      <div class="card tag-lime">
+        <h2>03 / Money Alerts</h2>
+        <p>Instant high-priority alerts for UPI, GPay, PhonePe, Paytm, IMPS, and NEFT credits with payment rail analytics, voice readout, and privacy mode.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Interactive Live Demo (Browser Preview)</h2>
+      <p>Test the SMS Money &amp; Spam classifier logic live right here in your browser:</p>
+      <label for="smsInput"><strong>Paste an SMS Message:</strong></label>
+      <textarea id="smsInput" rows="3">Rs.1,500.00 credited to your A/c XX1234 via UPI/GPay from ARUN KUMAR. UTR: 634512987654.</textarea>
+      <div class="btn-row">
+        <button class="btn btn-lime" onclick="analyzeSms()">Analyze SMS</button>
+        <button class="btn btn-red" onclick="loadSpam()">Load Spam Sample</button>
+        <button class="btn btn-orange" onclick="loadUrgent()">Load Urgent Reply</button>
+      </div>
+      <div id="demoResult" class="output">Click "Analyze SMS" to test the detector.</div>
+    </div>
+  </div>
+
+  <script>
+    function loadSpam() {
+      document.getElementById('smsInput').value = 'URGENT: Your bank KYC expired! Click http://bit.ly/fix-kyc now or win Rs. 50000 prize!';
+      analyzeSms();
+    }
+    function loadUrgent() {
+      document.getElementById('smsInput').value = 'Urgent: I am waiting outside your gate with the delivery parcel!';
+      analyzeSms();
+    }
+    function analyzeSms() {
+      const text = document.getElementById('smsInput').value || '';
+      const out = document.getElementById('demoResult');
+
+      const negative = /\b(debited|spent|withdrawn|request|requested|otp|pre-?approved loan|win up to|declined|failed)\b/i;
+      const credit = /\b(credited|received|deposited|credit alert|sent you|paid you)\b/i;
+      const amtMatch = text.match(/(?:₹|Rs\.?|INR|USD|\$)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
+
+      if (!negative.test(text) && credit.test(text) && amtMatch) {
+        out.style.background = '#86EFAC';
+        out.textContent = '💰 MONEY RECEIVED DETECTED: ' + amtMatch[0] + ' — High-priority notification & ledger entry triggered!';
+        return;
+      }
+
+      const spamSignals = [
+        { re: /\b(kyc.*expired|account.*blocked|won|prize|lottery|pre-?approved loan)\b/i, msg: 'Phishing / Scam wording' },
+        { re: /(bit\.ly|tinyurl\.com|t\.co|cutt\.ly)\//i, msg: 'Shortened suspicious link' }
+      ];
+      const hits = spamSignals.filter(s => s.re.test(text)).map(s => s.msg);
+      if (hits.length > 0) {
+        out.style.background = '#FF5C5C';
+        out.textContent = '🛡️ SPAM SMS BLOCKED: ' + hits.join(' + ');
+        return;
+      }
+
+      const isUrgent = /\b(urgent|emergency|delivery|parcel|gate|immediately)\b/i.test(text);
+      out.style.background = isUrgent ? '#FFE600' : '#67E8F9';
+      out.textContent = isUrgent
+        ? '🚨 CALLER REPLY [URGENT / DELIVERY]: Elevated priority notification for Mathesh!'
+        : '💬 CALLER REPLY [GENERAL]: Saved to Inbox and notified Mathesh.';
+    }
+  </script>
+</body>
+</html>
