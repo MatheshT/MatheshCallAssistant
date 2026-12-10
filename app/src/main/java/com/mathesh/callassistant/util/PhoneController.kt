@@ -1,6 +1,7 @@
 package com.mathesh.callassistant.util
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -20,6 +21,76 @@ import com.mathesh.callassistant.detector.PhoneNumberUtils
 import kotlin.math.roundToInt
 
 object PhoneController {
+
+    fun getCurrentRingerMode(context: Context): String {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return when (audio.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> "SILENT"
+            AudioManager.RINGER_MODE_VIBRATE -> "VIBRATE"
+            else -> "NORMAL"
+        }
+    }
+
+    fun hasDndAccess(context: Context): Boolean {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return nm.isNotificationPolicyAccessGranted
+    }
+
+    fun openDndAccessSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        context.startActivity(intent)
+    }
+
+    fun setRingerMode(context: Context, mode: String, restoreRingVolumePct: Int = 85): String {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val targetMode = when (mode.uppercase()) {
+            "SILENT" -> AudioManager.RINGER_MODE_SILENT
+            "VIBRATE" -> AudioManager.RINGER_MODE_VIBRATE
+            else -> AudioManager.RINGER_MODE_NORMAL
+        }
+
+        // Android 7+ requires Do Not Disturb Access to exit/enter Silent mode programmatically
+        if (!nm.isNotificationPolicyAccessGranted &&
+            (targetMode == AudioManager.RINGER_MODE_SILENT || audio.ringerMode == AudioManager.RINGER_MODE_SILENT)
+        ) {
+            return try {
+                openDndAccessSettings(context)
+                "Please enable Do Not Disturb access for Mathesh Power House, then tap Normal/Silent again."
+            } catch (e: Exception) {
+                "Do Not Disturb permission is required to switch out of Silent mode."
+            }
+        }
+
+        return try {
+            if (targetMode == AudioManager.RINGER_MODE_NORMAL && nm.isNotificationPolicyAccessGranted) {
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+            }
+            audio.ringerMode = targetMode
+            if (targetMode == AudioManager.RINGER_MODE_NORMAL) {
+                val maxRing = audio.getStreamMaxVolume(AudioManager.STREAM_RING)
+                val targetVol = ((restoreRingVolumePct.coerceIn(20, 100) / 100f) * maxRing).roundToInt().coerceIn(1, maxRing)
+                audio.setStreamVolume(AudioManager.STREAM_RING, targetVol, AudioManager.FLAG_SHOW_UI)
+                "Phone switched to NORMAL Ring mode (Volume $restoreRingVolumePct%)."
+            } else if (targetMode == AudioManager.RINGER_MODE_VIBRATE) {
+                "Phone switched to VIBRATE mode."
+            } else {
+                "Phone switched to SILENT mode."
+            }
+        } catch (_: SecurityException) {
+            try {
+                openDndAccessSettings(context)
+                "Please grant Do Not Disturb access for Mathesh Power House to change ringer mode."
+            } catch (e: Exception) {
+                "Could not change ringer mode: ${e.message}"
+            }
+        } catch (e: Exception) {
+            "Failed to change ringer mode: ${e.message}"
+        }
+    }
 
     fun getBatteryStatus(context: Context): String {
         val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
