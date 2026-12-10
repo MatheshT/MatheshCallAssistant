@@ -4,30 +4,31 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Outer Shield Badge -->
+    <!-- Hard Black Brutalist Offset Shadow -->
+    <path
+        android:fillColor="#FF111111"
+        android:pathData="M58,28 L80,36 V54 C80,68 70.5,79.5 58,84.5 C45.5,79.5 36,68 36,54 V36 Z" />
+
+    <!-- Shield Body -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:fillAlpha="0.14"
-        android:pathData="M54,23 L77,32 V52 C77,67 67,79 54,84 C41,79 31,67 31,52 V32 Z" />
+        android:strokeColor="#FF111111"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="miter"
+        android:pathData="M53,24 L75,32 V50 C75,64 65.5,75.5 53,80.5 C40.5,75.5 31,64 31,50 V32 Z" />
 
-    <!-- Shield Outline -->
+    <!-- Bold Black Handset -->
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FF38BDF8"
-        android:strokeWidth="2.4"
-        android:strokeLineJoin="round"
-        android:pathData="M54,24 L76,33 V52 C76,66 66.5,77.5 54,82.5 C41.5,77.5 32,66 32,52 V33 Z" />
+        android:fillColor="#FF111111"
+        android:pathData="M42.2,39.5 C41.4,39.5 40.7,40.1 40.5,40.9 L39.6,44.6 C39.4,45.4 39.7,46.2 40.3,46.8 L43.3,49.8 C45.1,53.4 48.0,56.3 51.6,58.1 L54.6,61.1 C55.2,61.7 56.0,62.0 56.8,61.8 L60.5,60.9 C61.3,60.7 61.9,60.0 61.9,59.2 V55.7 C61.9,54.8 61.2,54.1 60.3,54.0 L56.7,53.6 C56.0,53.5 55.3,53.8 54.9,54.3 L53.4,56.1 C50.6,54.6 48.4,52.4 46.9,49.6 L48.7,48.1 C49.2,47.7 49.5,47.0 49.4,46.3 L49.0,42.7 C48.9,41.8 48.2,41.1 47.3,41.1 H42.2 Z" />
 
-    <!-- Phone Handset Icon -->
+    <!-- Brutalist Lime AI Spark Badge -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M43.2,40.5 C42.4,40.5 41.7,41.1 41.5,41.9 L40.6,45.6 C40.4,46.4 40.7,47.2 41.3,47.8 L44.3,50.8 C46.1,54.4 49.0,57.3 52.6,59.1 L55.6,62.1 C56.2,62.7 57.0,63.0 57.8,62.8 L61.5,61.9 C62.3,61.7 62.9,61.0 62.9,60.2 V56.7 C62.9,55.8 62.2,55.1 61.3,55.0 L57.7,54.6 C57.0,54.5 56.3,54.8 55.9,55.3 L54.4,57.1 C51.6,55.6 49.4,53.4 47.9,50.6 L49.7,49.1 C50.2,48.7 50.5,48.0 50.4,47.3 L50.0,43.7 C49.9,42.8 49.2,42.1 48.3,42.1 H43.2 Z" />
-
-    <!-- AI Sparkle & Smart Badge -->
+        android:fillColor="#FF86EFAC"
+        android:strokeColor="#FF111111"
+        android:strokeWidth="2.8"
+        android:pathData="M60,35 H76 V51 H60 Z" />
     <path
-        android:fillColor="#FF10B981"
-        android:pathData="M67,38 A7,7 0 1,0 67,52 A7,7 0 1,0 67,38 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M67,40.8 L68.1,43.9 L71.2,45.0 L68.1,46.1 L67,49.2 L65.9,46.1 L62.8,45.0 L65.9,43.9 Z" />
+        android:fillColor="#FF111111"
+        android:pathData="M68,38.2 L69.2,41.8 L72.8,43.0 L69.2,44.2 L68,47.8 L66.8,44.2 L63.2,43.0 L66.8,41.8 Z" />
 </vector>
