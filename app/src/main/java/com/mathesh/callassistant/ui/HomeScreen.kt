@@ -1,15 +1,25 @@
 package com.mathesh.callassistant.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.detector.MoneyReceivedParser
@@ -26,10 +36,13 @@ fun HomeScreen(
     hasPermissions: Boolean,
     isCallScreeningRoleHeld: Boolean,
     initialTab: Int = 0,
+    brutalDarkMode: Boolean,
+    onBrutalDarkModeChanged: (Boolean) -> Unit,
     onRequestPermissions: () -> Unit,
     onRequestCallScreeningRole: () -> Unit
 ) {
     val context = LocalContext.current
+    val palette = LocalBrutalPalette.current
     val prefs = remember { PreferenceHelper(context) }
 
     var isEnabled by remember { mutableStateOf(prefs.isAssistantEnabled) }
@@ -42,7 +55,7 @@ fun HomeScreen(
     val transactions by db.moneyTransactionDao().getAllTransactions().collectAsState(initial = emptyList())
 
     val totalCalls by db.callLogDao().getTotalCallsCount().collectAsState(initial = 0)
-    val repliesCount by db.callLogDao().getRepliesCount().collectAsState(initial = 0)
+    val urgentCount by db.callLogDao().getUrgentCount().collectAsState(initial = 0)
     val spamCount by db.callLogDao().getSpamCount().collectAsState(initial = 0)
 
     val startOfDayMillis = remember {
@@ -69,40 +82,12 @@ fun HomeScreen(
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = CardBackground) {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Default.Inbox, contentDescription = "Inbox") },
-                    label = { Text("Inbox", fontSize = 11.sp) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Shield, contentDescription = "Spam") },
-                    label = { Text("Spam", fontSize = 11.sp) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Money") },
-                    label = { Text("Money", fontSize = 11.sp) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = "Test") },
-                    label = { Text("Test", fontSize = 11.sp) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 4,
-                    onClick = { selectedTab = 4 },
-                    icon = { Icon(Icons.Default.Tune, contentDescription = "Options") },
-                    label = { Text("Options", fontSize = 11.sp) }
-                )
-            }
+            BrutalBottomBar(
+                selectedTab = selectedTab,
+                onSelectTab = { selectedTab = it }
+            )
         },
-        containerColor = DarkNavy
+        containerColor = palette.canvas
     ) { padding ->
         Column(
             modifier = Modifier
@@ -118,7 +103,7 @@ fun HomeScreen(
 
             StatsRow(
                 totalCalls = totalCalls,
-                repliesCount = repliesCount,
+                urgentCount = urgentCount,
                 spamCount = spamCount,
                 formattedMoneyTotal = MoneyReceivedParser.formatAmount(allTimeInr)
             )
@@ -138,8 +123,78 @@ fun HomeScreen(
                         context = context,
                         prefs = prefs,
                         isCallScreeningRoleHeld = isCallScreeningRoleHeld,
+                        brutalDarkMode = brutalDarkMode,
+                        onBrutalDarkModeChanged = onBrutalDarkModeChanged,
                         onRequestCallScreeningRole = onRequestCallScreeningRole,
                         onOwnerNameChanged = { ownerName = it }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrutalBottomBar(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit
+) {
+    val palette = LocalBrutalPalette.current
+    val items: List<Triple<String, ImageVector, Color>> = listOf(
+        Triple("INBOX", Icons.Default.Inbox, BrutalCyan),
+        Triple("SPAM", Icons.Default.Shield, BrutalRed),
+        Triple("MONEY", Icons.Default.AccountBalanceWallet, BrutalLime),
+        Triple("TEST", Icons.Default.PlayArrow, BrutalOrange),
+        Triple("OPTS", Icons.Default.Tune, BrutalYellow)
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(palette.surface)
+            .navigationBarsPadding()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.5.dp)
+                .background(palette.border)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items.forEachIndexed { index, (label, icon, accent) ->
+                val selected = selectedTab == index
+                val shape = RoundedCornerShape(5.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(shape)
+                        .background(if (selected) accent else palette.surface)
+                        .then(
+                            if (selected) Modifier.border(2.dp, palette.border, shape)
+                            else Modifier
+                        )
+                        .clickable { onSelectTab(index) }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        icon,
+                        contentDescription = label,
+                        tint = if (selected) Color(0xFF111111) else palette.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = label,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        color = if (selected) Color(0xFF111111) else palette.textSecondary
                     )
                 }
             }
