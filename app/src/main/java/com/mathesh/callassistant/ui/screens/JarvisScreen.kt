@@ -161,6 +161,7 @@ fun JarvisScreen(
                 LoudAlertService.stop(context)
                 "Stopped loud priority ring."
             }
+            is JarvisAction.SetRingerMode -> PhoneController.setRingerMode(context, act.mode, prefs.loudAlertVolumePercent)
             JarvisAction.None -> null
         }
     }
@@ -255,15 +256,15 @@ fun JarvisScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(
+                        "Normal mode",
+                        "Vibrate mode",
                         "What time is it?",
                         "Battery status",
                         "Flashlight ON",
                         "Flashlight OFF",
                         "Open Camera",
                         "WiFi panel",
-                        "Money today",
-                        "Urgent calls",
-                        "Meeting mode"
+                        "Money today"
                     ).forEach { prompt ->
                         BrutalCompactButton(
                             text = prompt,
