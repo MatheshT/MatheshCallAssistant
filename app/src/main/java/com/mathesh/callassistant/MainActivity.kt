@@ -86,10 +86,11 @@ class MainActivity : ComponentActivity() {
 
     private fun tabFromIntent(intent: Intent?): Int {
         return when (intent?.getStringExtra("navigate_tab")) {
-            "spam" -> 1
-            "money" -> 2
-            "test" -> 3
-            "options" -> 4
+            "jarvis" -> 1
+            "spam" -> 2
+            "money" -> 3
+            "test" -> 4
+            "options" -> 5
             else -> 0
         }
     }
