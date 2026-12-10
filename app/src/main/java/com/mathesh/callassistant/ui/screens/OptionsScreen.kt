@@ -514,7 +514,7 @@ fun OptionsScreen(
                                 fontSize = 14.sp
                             )
                             Text(
-                                "v3.0 NEO-BRUTAL EDITION",
+                                "v4.0 PRIORITY COMMAND EDITION",
                                 color = palette.textSecondary,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp
