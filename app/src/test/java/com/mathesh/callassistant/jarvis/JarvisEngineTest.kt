@@ -4,6 +4,7 @@ import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.MoneyTransactionEntity
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.Calendar
 
 class JarvisEngineTest {
 
@@ -85,5 +86,51 @@ class JarvisEngineTest {
     fun `block command extracts phone number`() {
         val res = JarvisEngine.processCommand("Block 1409876543", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
         assertEquals(JarvisAction.BlockNumber("1409876543"), res.action)
+    }
+
+    @Test
+    fun `tell time and battery commands work`() {
+        val cal = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 10, 15, 45, 0)
+        }
+        val timeRes = JarvisEngine.processCommand("What time is it?", "Mathesh", sampleCalls, sampleSpam, sampleMoney, cal)
+        assertEquals("CLOCK", timeRes.badge)
+        assertTrue(timeRes.reply.contains("03:45"))
+
+        val battRes = JarvisEngine.processCommand("Check battery status", "Mathesh", sampleCalls, sampleSpam, sampleMoney, cal)
+        assertEquals(JarvisAction.CheckBattery, battRes.action)
+    }
+
+    @Test
+    fun `call and sms commands parse contact targets`() {
+        val callRes = JarvisEngine.processCommand("Call Karthik", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.MakeCall("Karthik"), callRes.action)
+
+        val smsRes = JarvisEngine.processCommand("Send SMS to Priya saying I am in a meeting", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.SendSms("Priya", "I am in a meeting"), smsRes.action)
+    }
+
+    @Test
+    fun `flashlight brightness volume alarm timer and app launch parse cleanly`() {
+        val flashOn = JarvisEngine.processCommand("Flashlight ON", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.ToggleFlashlight(true), flashOn.action)
+
+        val flashOff = JarvisEngine.processCommand("Torch off", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.ToggleFlashlight(false), flashOff.action)
+
+        val bright = JarvisEngine.processCommand("Set brightness 75%", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.SetBrightness(75), bright.action)
+
+        val vol = JarvisEngine.processCommand("Volume up", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.AdjustVolume("up"), vol.action)
+
+        val alarm = JarvisEngine.processCommand("Set alarm for 6:30 pm", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.SetAlarm(18, 30), alarm.action)
+
+        val timer = JarvisEngine.processCommand("Set timer for 5 minutes", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.SetTimer(300), timer.action)
+
+        val openApp = JarvisEngine.processCommand("Open WhatsApp", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.OpenApp("WhatsApp"), openApp.action)
     }
 }
