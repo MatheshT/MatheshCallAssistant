@@ -1,4 +1,4 @@
-# Mathesh Call Assistant (v4.0 Priority Command Edition)
+# Mathesh Power House (v4.1 Priority & Ringer Edition)
 
 An Android AI Call Receptionist, Top Priority Hub (with Silent/Vibrate Loud Ring Override), Offline Jarvis Phone Controller, Spam Call & SMS Shield, and Instant Money Received Notifier built with **Kotlin**, **Jetpack Compose (Neo-Brutalism UI)**, and **Room**.
 
