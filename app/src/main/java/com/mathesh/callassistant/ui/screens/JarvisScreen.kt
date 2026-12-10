@@ -38,6 +38,7 @@ import com.mathesh.callassistant.data.SpamRuleEntity
 import com.mathesh.callassistant.jarvis.JarvisAction
 import com.mathesh.callassistant.jarvis.JarvisEngine
 import com.mathesh.callassistant.jarvis.JarvisResponse
+import com.mathesh.callassistant.service.LoudAlertService
 import com.mathesh.callassistant.ui.components.BrutalBadge
 import com.mathesh.callassistant.ui.components.BrutalCard
 import com.mathesh.callassistant.ui.components.BrutalCompactButton
@@ -152,6 +153,14 @@ fun JarvisScreen(
             is JarvisAction.SetAlarm -> PhoneController.setAlarm(context, act.hour, act.minute)
             is JarvisAction.SetTimer -> PhoneController.setTimer(context, act.seconds)
             is JarvisAction.OpenApp -> PhoneController.openAppOrPanel(context, act.appQuery)
+            is JarvisAction.TestLoudAlert -> {
+                LoudAlertService.trigger(context, act.title, "Silent/Vibrate bypass test")
+                "Playing loud priority ring now."
+            }
+            JarvisAction.StopLoudAlert -> {
+                LoudAlertService.stop(context)
+                "Stopped loud priority ring."
+            }
             JarvisAction.None -> null
         }
     }
