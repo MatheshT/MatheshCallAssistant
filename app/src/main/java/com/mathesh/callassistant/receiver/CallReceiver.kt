@@ -9,9 +9,11 @@ import android.util.Log
 import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.SpamRuleEntity
+import com.mathesh.callassistant.detector.PriorityMatcher
 import com.mathesh.callassistant.detector.ReplyTemplateEngine
 import com.mathesh.callassistant.detector.ScheduleHelper
 import com.mathesh.callassistant.detector.SpamCallDetector
+import com.mathesh.callassistant.service.LoudAlertService
 import com.mathesh.callassistant.util.ContactHelper
 import com.mathesh.callassistant.util.NotificationHelper
 import com.mathesh.callassistant.util.PreferenceHelper
@@ -36,11 +38,24 @@ class CallReceiver : BroadcastReceiver() {
             TelephonyManager.EXTRA_STATE_RINGING -> {
                 isIncoming = true
                 isAnswered = false
+                val num = lastIncomingNumber
+                if (!num.isNullOrEmpty() && !triggeredLoudForCurrentRing) {
+                    triggeredLoudForCurrentRing = true
+                    val pendingResult = goAsync()
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            checkPriorityRingingAlert(context.applicationContext, num)
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
+                }
                 Log.d(TAG, "Incoming call ringing from: $lastIncomingNumber")
             }
             TelephonyManager.EXTRA_STATE_OFFHOOK -> {
                 if (isIncoming) {
                     isAnswered = true
+                    LoudAlertService.stop(context.applicationContext)
                     Log.d(TAG, "Call was answered by user")
                 }
             }
@@ -59,8 +74,29 @@ class CallReceiver : BroadcastReceiver() {
                 }
                 isIncoming = false
                 isAnswered = false
+                triggeredLoudForCurrentRing = false
                 lastIncomingNumber = null
             }
+        }
+    }
+
+    private suspend fun checkPriorityRingingAlert(context: Context, phoneNumber: String) {
+        val prefs = PreferenceHelper(context)
+        if (!prefs.isAssistantEnabled || !prefs.loudAlertEnabled || !prefs.loudOnPriorityCall) return
+        if (!ScheduleHelper.isWithinSchedule(prefs.loudScheduleEnabled, prefs.loudScheduleStartHour, prefs.loudScheduleEndHour)) {
+            return
+        }
+
+        val contactName = ContactHelper.getContactName(context, phoneNumber)
+        val priorities = CallAssistantApp.instance.database.topPriorityDao().getAllPrioritiesSync()
+        val match = PriorityMatcher.findMatch(phoneNumber, contactName, priorities)
+        if (match != null && match.loudAlertEnabled) {
+            val who = contactName ?: match.displayName
+            LoudAlertService.trigger(
+                context = context,
+                title = "TOP PRIORITY CALL: $who",
+                subtitle = "Calling from $phoneNumber [${match.relationTag}]"
+            )
         }
     }
 
@@ -77,11 +113,15 @@ class CallReceiver : BroadcastReceiver() {
         val ruleDao = db.spamRuleDao()
         val callDao = db.callLogDao()
 
+        val priorities = db.topPriorityDao().getAllPrioritiesSync()
+        val priorityMatch = PriorityMatcher.findMatch(phoneNumber, contactName, priorities)
+        val isTopPriority = priorityMatch != null
+
         val blockedNumbers = ruleDao.getValuesByType(SpamRuleEntity.TYPE_BLOCK_NUMBER).toSet()
         val allowedNumbers = ruleDao.getValuesByType(SpamRuleEntity.TYPE_ALLOW_NUMBER).toSet()
 
-        // 1. Check Spam Call Detection
-        val spamResult = if (prefs.spamDetectionEnabled) {
+        // 1. Check Spam Call Detection (Top Priority bypasses spam block)
+        val spamResult = if (!isTopPriority && prefs.spamDetectionEnabled) {
             SpamCallDetector.analyze(
                 phoneNumber = phoneNumber,
                 contactName = contactName,
@@ -122,8 +162,8 @@ class CallReceiver : BroadcastReceiver() {
         // 2. Repeat Caller Urgent Breakthrough check (2+ calls in 5 mins)
         val recentCalls = callDao.countRecentCallsFromNumber(phoneNumber, now - 5L * 60L * 1000L)
         val repeatCount = recentCalls + 1
-        val isUrgentRepeat = prefs.urgentRepeatDetection && repeatCount >= 2
-        val displayName = contactName ?: phoneNumber
+        val isUrgentRepeat = (prefs.urgentRepeatDetection && repeatCount >= 2) || isTopPriority
+        val displayName = contactName ?: priorityMatch?.displayName ?: phoneNumber
 
         if (isUrgentRepeat) {
             NotificationHelper.showUrgentRepeatCallNotification(
@@ -144,12 +184,12 @@ class CallReceiver : BroadcastReceiver() {
             callDao.insert(
                 CallLogEntity(
                     phoneNumber = phoneNumber,
-                    contactName = contactName,
+                    contactName = contactName ?: priorityMatch?.displayName,
                     timestamp = now,
                     callType = "MISSED",
                     autoReplySent = false,
                     status = "PENDING",
-                    intentTag = if (isUrgentRepeat) "URGENT" else null,
+                    intentTag = if (isTopPriority) "VIP" else if (isUrgentRepeat) "URGENT" else null,
                     isUrgent = isUrgentRepeat,
                     repeatCount = repeatCount
                 )
@@ -157,7 +197,7 @@ class CallReceiver : BroadcastReceiver() {
             return
         }
 
-        if (prefs.autoReplyContactsOnly && contactName.isNullOrBlank()) {
+        if (prefs.autoReplyContactsOnly && contactName.isNullOrBlank() && !isTopPriority) {
             Log.d(TAG, "Contacts-only mode enabled and $phoneNumber is unsaved. Skipping SMS.")
             callDao.insert(
                 CallLogEntity(
@@ -182,12 +222,12 @@ class CallReceiver : BroadcastReceiver() {
             callDao.insert(
                 CallLogEntity(
                     phoneNumber = phoneNumber,
-                    contactName = contactName,
+                    contactName = contactName ?: priorityMatch?.displayName,
                     timestamp = now,
                     callType = "MISSED",
                     autoReplySent = false,
                     status = "PENDING",
-                    intentTag = if (isUrgentRepeat) "URGENT" else null,
+                    intentTag = if (isTopPriority) "VIP" else if (isUrgentRepeat) "URGENT" else null,
                     isUrgent = isUrgentRepeat,
                     repeatCount = repeatCount
                 )
@@ -198,7 +238,7 @@ class CallReceiver : BroadcastReceiver() {
 
         val renderedMessage = ReplyTemplateEngine.render(
             template = prefs.replyMessage,
-            callerName = contactName,
+            callerName = contactName ?: priorityMatch?.displayName,
             ownerName = prefs.ownerName
         )
 
@@ -214,13 +254,13 @@ class CallReceiver : BroadcastReceiver() {
             callDao.insert(
                 CallLogEntity(
                     phoneNumber = phoneNumber,
-                    contactName = contactName,
+                    contactName = contactName ?: priorityMatch?.displayName,
                     timestamp = now,
                     callType = "MISSED",
                     autoReplySent = true,
                     autoReplyContent = renderedMessage,
                     status = "SMS_SENT",
-                    intentTag = if (isUrgentRepeat) "URGENT" else null,
+                    intentTag = if (isTopPriority) "VIP" else if (isUrgentRepeat) "URGENT" else null,
                     isUrgent = isUrgentRepeat,
                     repeatCount = repeatCount
                 )
@@ -236,6 +276,7 @@ class CallReceiver : BroadcastReceiver() {
         private const val TAG = "CallReceiver"
         private var isIncoming = false
         private var isAnswered = false
+        private var triggeredLoudForCurrentRing = false
         private var lastIncomingNumber: String? = null
     }
 }
