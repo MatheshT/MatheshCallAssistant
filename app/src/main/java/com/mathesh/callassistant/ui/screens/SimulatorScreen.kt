@@ -4,26 +4,26 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.MoneyTransactionEntity
-import com.mathesh.callassistant.detector.MoneyReceivedParser
-import com.mathesh.callassistant.detector.ReplyTemplateEngine
-import com.mathesh.callassistant.detector.SpamCallDetector
-import com.mathesh.callassistant.detector.SpamSmsDetector
+import com.mathesh.callassistant.detector.*
+import com.mathesh.callassistant.ui.components.BrutalButton
+import com.mathesh.callassistant.ui.components.BrutalCard
+import com.mathesh.callassistant.ui.components.BrutalCompactButton
+import com.mathesh.callassistant.ui.components.BrutalSectionHeader
 import com.mathesh.callassistant.ui.theme.*
 import com.mathesh.callassistant.util.MoneyVoiceAnnouncer
 import com.mathesh.callassistant.util.NotificationHelper
@@ -33,12 +33,13 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SimulatorScreen(context: Context) {
+    val palette = LocalBrutalPalette.current
     val coroutineScope = rememberCoroutineScope()
     val prefs = remember { PreferenceHelper(context) }
 
     var simPhone by remember { mutableStateOf("+91 98765 43210") }
     var simName by remember { mutableStateOf("Karthik (Friend)") }
-    var simReply by remember { mutableStateOf("Hey Mathesh, I called about the project files. Please check your email.") }
+    var simReply by remember { mutableStateOf("Urgent: I'm waiting outside your gate with the delivery parcel!") }
 
     var simSpamNumber by remember { mutableStateOf("1409876543") }
     var simSpamSmsSender by remember { mutableStateOf("AX-PROMO-P") }
@@ -57,22 +58,15 @@ fun SimulatorScreen(context: Context) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Section 1: Missed Call & Caller Reply
+        // 1. Call Receptionist + Intent Test
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            BrutalCard(backgroundColor = palette.surface) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.AutoMirrored.Filled.PhoneCallback, contentDescription = null, tint = BrandCyan)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("1. Call Receptionist Test", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextWhite)
-                    }
+                    BrutalSectionHeader("1. Call Receptionist Test", BrutalCyan, Icons.AutoMirrored.Filled.PhoneCallback)
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "Simulate a missed call and caller reply SMS without needing a second phone.",
-                        color = TextMuted,
+                        "Simulate missed calls, repeat urgent calls, and smart reply intent classification.",
+                        color = palette.textSecondary,
                         fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -94,7 +88,8 @@ fun SimulatorScreen(context: Context) {
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Button(
+                    BrutalButton(
+                        text = "Simulate Missed Call",
                         onClick = {
                             val rendered = ReplyTemplateEngine.render(
                                 template = prefs.replyMessage,
@@ -117,14 +112,35 @@ fun SimulatorScreen(context: Context) {
                             NotificationHelper.showAutoSmsSentNotification(context, simName, simPhone, prefs.ownerName)
                             Toast.makeText(context, "Simulated Missed Call! Auto-SMS logged.", Toast.LENGTH_SHORT).show()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.PhoneMissed, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Simulate Missed Call")
-                    }
+                        containerColor = BrutalBlue,
+                        icon = Icons.AutoMirrored.Filled.PhoneMissed
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    BrutalButton(
+                        text = "Simulate 2x Urgent Repeat Call",
+                        onClick = {
+                            coroutineScope.launch(Dispatchers.IO) {
+                                CallAssistantApp.instance.database.callLogDao().insert(
+                                    CallLogEntity(
+                                        phoneNumber = simPhone,
+                                        contactName = simName,
+                                        timestamp = System.currentTimeMillis(),
+                                        callType = "MISSED",
+                                        autoReplySent = false,
+                                        status = "PENDING",
+                                        intentTag = "URGENT",
+                                        isUrgent = true,
+                                        repeatCount = 2
+                                    )
+                                )
+                            }
+                            NotificationHelper.showUrgentRepeatCallNotification(context, simName, simPhone, 2)
+                            Toast.makeText(context, "Simulated Urgent Repeat Call!", Toast.LENGTH_SHORT).show()
+                        },
+                        containerColor = BrutalYellow,
+                        icon = Icons.Default.PriorityHigh
+                    )
 
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
@@ -135,8 +151,10 @@ fun SimulatorScreen(context: Context) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Button(
+                    BrutalButton(
+                        text = "Simulate Caller Reply SMS",
                         onClick = {
+                            val intentResult = CallerIntentClassifier.classify(simReply)
                             coroutineScope.launch(Dispatchers.IO) {
                                 val dao = CallAssistantApp.instance.database.callLogDao()
                                 val latest = dao.getLatestLogForNumber(simPhone)
@@ -146,7 +164,9 @@ fun SimulatorScreen(context: Context) {
                                         latest.copy(
                                             callerReplyMessage = simReply,
                                             replyTimestamp = now,
-                                            status = "REPLIED"
+                                            status = "REPLIED",
+                                            intentTag = intentResult.tag,
+                                            isUrgent = latest.isUrgent || intentResult.isUrgent
                                         )
                                     )
                                 } else {
@@ -158,77 +178,66 @@ fun SimulatorScreen(context: Context) {
                                             callType = "SMS",
                                             callerReplyMessage = simReply,
                                             replyTimestamp = now,
-                                            status = "REPLIED"
+                                            status = "REPLIED",
+                                            intentTag = intentResult.tag,
+                                            isUrgent = intentResult.isUrgent
                                         )
                                     )
                                 }
                             }
                             NotificationHelper.showCallerReplyNotification(
-                                context,
-                                simName,
-                                simPhone,
-                                simReply,
-                                prefs.ownerName
+                                context = context,
+                                callerName = simName,
+                                phoneNumber = simPhone,
+                                message = simReply,
+                                ownerName = prefs.ownerName,
+                                intentTag = intentResult.tag,
+                                isUrgent = intentResult.isUrgent
                             )
-                            Toast.makeText(context, "Caller reply simulated!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Reply classified as ${intentResult.tag}!", Toast.LENGTH_SHORT).show()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldGreen),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Simulate Caller Reply SMS")
-                    }
+                        containerColor = BrutalLime,
+                        icon = Icons.AutoMirrored.Filled.Chat
+                    )
                 }
             }
         }
 
-        // Section 2: Money Received Alert Test
+        // 2. Money Received Alert Test
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            BrutalCard(backgroundColor = palette.surface) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = AccentAmber)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("2. Money Received Alert Test", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextWhite)
-                    }
-                    Text(
-                        "Test instant UPI/Bank credit parsing & notification alerts.",
-                        color = TextMuted,
-                        fontSize = 12.sp
-                    )
+                    BrutalSectionHeader("2. Money Alert Test", BrutalLime, Icons.Default.AccountBalanceWallet)
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AssistChip(
+                        BrutalCompactButton(
+                            text = "GPay ₹1.5K",
                             onClick = {
                                 simMoneySender = "AD-HDFCBK"
                                 simMoneyBody = "Rs.1,500.00 credited to your A/c XX1234 via UPI/GPay from ARUN KUMAR. UTR: 634512987654."
                             },
-                            label = { Text("GPay ₹1,500", fontSize = 11.sp) }
+                            containerColor = BrutalYellow
                         )
-                        AssistChip(
+                        BrutalCompactButton(
+                            text = "PhonePe ₹450",
                             onClick = {
                                 simMoneySender = "VM-PHONEPE"
                                 simMoneyBody = "You have received Rs 450 from Priya S via PhonePe. Txn ID: T2612101430"
                             },
-                            label = { Text("PhonePe ₹450", fontSize = 11.sp) }
+                            containerColor = BrutalCyan
                         )
-                        AssistChip(
+                        BrutalCompactButton(
+                            text = "NEFT ₹12K",
                             onClick = {
                                 simMoneySender = "JD-SBIINB"
                                 simMoneyBody = "₹ 12,000.00 deposited in your SBI A/c via NEFT from ACME CORP."
                             },
-                            label = { Text("NEFT ₹12K", fontSize = 11.sp) }
+                            containerColor = BrutalLime
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = simMoneySender,
                         onValueChange = { simMoneySender = it },
@@ -245,7 +254,8 @@ fun SimulatorScreen(context: Context) {
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Button(
+                    BrutalButton(
+                        text = "Simulate Money Received",
                         onClick = {
                             val result = MoneyReceivedParser.parse(simMoneySender, simMoneyBody)
                             if (result.isMoneyReceived) {
@@ -284,37 +294,19 @@ fun SimulatorScreen(context: Context) {
                                 Toast.makeText(context, "Not detected as a money credit SMS", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentAmber),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Simulate Money Received SMS", color = DarkNavy, fontWeight = FontWeight.Bold)
-                    }
+                        containerColor = BrutalOrange,
+                        icon = Icons.Default.NotificationsActive
+                    )
                 }
             }
         }
 
-        // Section 3: Spam Call & Spam SMS Test
+        // 3. Spam Shield Test
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            BrutalCard(backgroundColor = palette.surface) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Shield, contentDescription = null, tint = CoralRed)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("3. Spam Shield Test", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextWhite)
-                    }
-                    Text(
-                        "Test telemarketer call detection and phishing/scam SMS filtering.",
-                        color = TextMuted,
-                        fontSize = 12.sp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    BrutalSectionHeader("3. Spam Shield Test", BrutalRed, Icons.Default.Shield)
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     OutlinedTextField(
                         value = simSpamNumber,
@@ -325,7 +317,8 @@ fun SimulatorScreen(context: Context) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Button(
+                    BrutalButton(
+                        text = "Simulate Spam Call",
                         onClick = {
                             val result = SpamCallDetector.analyze(phoneNumber = simSpamNumber)
                             if (result.isSpam) {
@@ -355,14 +348,9 @@ fun SimulatorScreen(context: Context) {
                                 Toast.makeText(context, "Number looks clean (score ${result.confidence}%)", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = CoralRed),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.PhoneDisabled, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Simulate Spam Call")
-                    }
+                        containerColor = BrutalRed,
+                        icon = Icons.Default.PhoneDisabled
+                    )
 
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
@@ -381,7 +369,8 @@ fun SimulatorScreen(context: Context) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    OutlinedButton(
+                    BrutalButton(
+                        text = "Simulate Spam SMS",
                         onClick = {
                             val result = SpamSmsDetector.analyze(simSpamSmsSender, simSpamSmsBody)
                             if (result.isSpam) {
@@ -413,13 +402,10 @@ fun SimulatorScreen(context: Context) {
                                 Toast.makeText(context, "SMS passed as safe (${result.confidence}%)", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.SmsFailed, contentDescription = null, tint = CoralRed, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Simulate Spam SMS", color = CoralRed)
-                    }
+                        containerColor = BrutalYellow,
+                        contentColor = Color(0xFF111111),
+                        icon = Icons.Default.SmsFailed
+                    )
                 }
             }
         }
