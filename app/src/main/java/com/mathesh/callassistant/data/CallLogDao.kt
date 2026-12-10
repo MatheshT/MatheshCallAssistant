@@ -15,6 +15,9 @@ interface CallLogDao {
     @Query("SELECT * FROM call_logs WHERE phoneNumber = :phone AND isSpam = 0 ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatestLogForNumber(phone: String): CallLogEntity?
 
+    @Query("SELECT COUNT(*) FROM call_logs WHERE phoneNumber = :phone AND isSpam = 0 AND timestamp >= :sinceMillis")
+    suspend fun countRecentCallsFromNumber(phone: String, sinceMillis: Long): Int
+
     @Query("SELECT COUNT(*) FROM call_logs WHERE isSpam = 0")
     fun getTotalCallsCount(): Flow<Int>
 
@@ -26,6 +29,9 @@ interface CallLogDao {
 
     @Query("SELECT COUNT(*) FROM call_logs WHERE isSpam = 1")
     fun getSpamCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM call_logs WHERE isUrgent = 1 AND isSpam = 0")
+    fun getUrgentCount(): Flow<Int>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(callLog: CallLogEntity): Long
