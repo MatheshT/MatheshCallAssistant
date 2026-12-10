@@ -42,6 +42,7 @@ import com.mathesh.callassistant.ui.components.BrutalCard
 import com.mathesh.callassistant.ui.components.BrutalCompactButton
 import com.mathesh.callassistant.ui.components.BrutalSectionHeader
 import com.mathesh.callassistant.ui.theme.*
+import com.mathesh.callassistant.util.PhoneController
 import com.mathesh.callassistant.util.PreferenceHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -75,6 +76,8 @@ fun PriorityScreen(
     var loudScheduleEnabled by remember { mutableStateOf(prefs.loudScheduleEnabled) }
     var loudStartHour by remember { mutableIntStateOf(prefs.loudScheduleStartHour) }
     var loudEndHour by remember { mutableIntStateOf(prefs.loudScheduleEndHour) }
+    var autoRestoreNormal by remember { mutableStateOf(prefs.autoSwitchToNormalOnPriority) }
+    var currentRingerMode by remember { mutableStateOf(PhoneController.getCurrentRingerMode(context)) }
 
     val unifiedFeed = remember(priorities, callLogs, transactions) {
         PriorityMatcher.buildUnifiedFeed(priorities, callLogs, transactions)
@@ -324,6 +327,48 @@ fun PriorityScreen(
                             prefs.loudAlertEnabled = it
                         }
                     )
+                    PrioritySwitchRow(
+                        title = "Auto-Switch Phone to Normal on VIP Call",
+                        subtitle = "Turns off Silent/Vibrate mode automatically when VIP calls",
+                        checked = autoRestoreNormal,
+                        onCheckedChange = {
+                            autoRestoreNormal = it
+                            prefs.autoSwitchToNormalOnPriority = it
+                            if (it && !PhoneController.hasDndAccess(context)) {
+                                PhoneController.openDndAccessSettings(context)
+                                Toast.makeText(context, "Allow DND access for Mathesh Power House", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "PHONE SOUND MODE: $currentRingerMode",
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "NORMAL" to BrutalLime,
+                            "VIBRATE" to BrutalCyan,
+                            "SILENT" to BrutalRed
+                        ).forEach { (mode, color) ->
+                            val isCurrent = currentRingerMode == mode
+                            BrutalCompactButton(
+                                text = mode,
+                                onClick = {
+                                    val msg = PhoneController.setRingerMode(context, mode, loudVolume)
+                                    currentRingerMode = PhoneController.getCurrentRingerMode(context)
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                },
+                                containerColor = if (isCurrent) color else palette.surfaceAlt,
+                                contentColor = if (isCurrent) Color(0xFF111111) else palette.textPrimary
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
