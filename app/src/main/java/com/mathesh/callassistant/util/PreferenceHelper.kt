@@ -113,6 +113,10 @@ class PreferenceHelper(context: Context) {
         get() = prefs.getBoolean(KEY_LOUD_ON_ALL_MONEY, false)
         set(value) = prefs.edit().putBoolean(KEY_LOUD_ON_ALL_MONEY, value).apply()
 
+    var autoSwitchToNormalOnPriority: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_SWITCH_NORMAL_PRIORITY, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_SWITCH_NORMAL_PRIORITY, value).apply()
+
     var loudScheduleEnabled: Boolean
         get() = prefs.getBoolean(KEY_LOUD_SCHEDULE_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_LOUD_SCHEDULE_ENABLED, value).apply()
@@ -160,6 +164,7 @@ class PreferenceHelper(context: Context) {
         private const val KEY_LOUD_ON_PRIORITY_SMS = "key_loud_on_priority_sms"
         private const val KEY_LOUD_ON_PRIORITY_MONEY = "key_loud_on_priority_money"
         private const val KEY_LOUD_ON_ALL_MONEY = "key_loud_on_all_money"
+        private const val KEY_AUTO_SWITCH_NORMAL_PRIORITY = "key_auto_switch_normal_priority"
         private const val KEY_LOUD_SCHEDULE_ENABLED = "key_loud_schedule_enabled"
         private const val KEY_LOUD_SCHEDULE_START = "key_loud_schedule_start"
         private const val KEY_LOUD_SCHEDULE_END = "key_loud_schedule_end"
