@@ -16,6 +16,7 @@ import com.mathesh.callassistant.detector.SpamCallDetector
 import com.mathesh.callassistant.service.LoudAlertService
 import com.mathesh.callassistant.util.ContactHelper
 import com.mathesh.callassistant.util.NotificationHelper
+import com.mathesh.callassistant.util.PhoneController
 import com.mathesh.callassistant.util.PreferenceHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +92,9 @@ class CallReceiver : BroadcastReceiver() {
         val priorities = CallAssistantApp.instance.database.topPriorityDao().getAllPrioritiesSync()
         val match = PriorityMatcher.findMatch(phoneNumber, contactName, priorities)
         if (match != null && match.loudAlertEnabled) {
+            if (prefs.autoSwitchToNormalOnPriority && PhoneController.getCurrentRingerMode(context) != "NORMAL") {
+                PhoneController.setRingerMode(context, "NORMAL", prefs.loudAlertVolumePercent)
+            }
             val who = contactName ?: match.displayName
             LoudAlertService.trigger(
                 context = context,
