@@ -4,10 +4,10 @@ An Android AI Call Receptionist, Spam Call & SMS Shield, and Instant Money Recei
 
 ## Key Features
 
-- **Offline Jarvis AI Tab (Voice + Chat)**:
+- **Offline Jarvis AI Tab (Voice + Full Phone Control)**:
   - Query your call logs, urgent messages, spam threats, and received money in plain English (*"Daily briefing"*, *"How much money from Arun?"*, *"Any urgent calls?"*).
-  - Control the app via chat or microphone voice input (*"Meeting mode"*, *"Driving mode"*, *"Pause assistant"*, *"Block 1409876543"*, *"Midnight mode"*).
-  - Speaks live daily briefings aloud using Android `TextToSpeech`.
+  - Full device control: **Tell Time & Date**, **Check Battery**, **Call Contacts by Name** (`CALL_PHONE`), **Send SMS by Contact Name**, **Toggle Flashlight/Torch**, **Display Brightness**, **Media Volume**, **Set Alarms & Timers**, **Open Installed Apps**, and **Wi-Fi/Bluetooth Quick Panels**.
+  - Speaks responses aloud using Android `TextToSpeech` and accepts microphone voice commands.
 - **Neo-Brutalism UI (`Cream Brutal` & `Midnight Brutal`)**: Bold ink borders, hard offset drop shadows, vivid status color blocks, monospace accents, and a custom brutalist adaptive launcher logo.
 - **AI Missed-Call Receptionist + Smart Context**:
   - Detects missed/declined calls and automatically texts callers with customizable or preset greetings.
