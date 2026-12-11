@@ -1,6 +1,10 @@
 package com.mathesh.callassistant.ui.screens
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,6 +35,7 @@ import com.mathesh.callassistant.R
 import com.mathesh.callassistant.data.SpamRuleEntity
 import com.mathesh.callassistant.detector.ReplyTemplateEngine
 import com.mathesh.callassistant.detector.ScheduleHelper
+import com.mathesh.callassistant.service.AssistantGuardianService
 import com.mathesh.callassistant.ui.components.BrutalButton
 import com.mathesh.callassistant.ui.components.BrutalCard
 import com.mathesh.callassistant.ui.components.BrutalCompactButton
@@ -527,6 +532,84 @@ fun OptionsScreen(
                                 contentColor = if (selected) Color(0xFF111111) else palette.textPrimary
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // 3b. Background Guardian & Screen-Off Jarvis
+        item {
+            var alwaysListen by remember { mutableStateOf(prefs.jarvisAlwaysListening) }
+            var proactiveVoice by remember { mutableStateOf(prefs.jarvisProactiveVoiceAlerts) }
+            var logAnswered by remember { mutableStateOf(prefs.logAnsweredCalls) }
+            val pm = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
+            var batteryUnrestricted by remember {
+                mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName))
+            }
+
+            BrutalCard(backgroundColor = palette.surface) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    BrutalSectionHeader("Background & Screen-Off Jarvis", BrutalCyan, Icons.Default.AutoAwesome)
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    BrutalOptionRow(
+                        title = "Count Answered Incoming Calls",
+                        subtitle = "Log answered & outgoing calls in addition to missed calls",
+                        checked = logAnswered,
+                        onCheckedChange = {
+                            logAnswered = it
+                            prefs.logAnsweredCalls = it
+                        }
+                    )
+                    BrutalOptionRow(
+                        title = "Proactive Spoken Alerts (Screen Off)",
+                        subtitle = "Speak missed call & urgent alerts when screen is locked",
+                        checked = proactiveVoice,
+                        onCheckedChange = {
+                            proactiveVoice = it
+                            prefs.jarvisProactiveVoiceAlerts = it
+                        }
+                    )
+                    BrutalOptionRow(
+                        title = "Always-On 'Hey Jarvis' Voice Listener",
+                        subtitle = "Listen in background (may pause on some Android 15 lockscreens)",
+                        checked = alwaysListen,
+                        onCheckedChange = {
+                            alwaysListen = it
+                            prefs.jarvisAlwaysListening = it
+                            AssistantGuardianService.start(context)
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BrutalCompactButton(
+                            text = if (batteryUnrestricted) "Battery: Unrestricted" else "Allow Background Run",
+                            onClick = {
+                                batteryUnrestricted = pm.isIgnoringBatteryOptimizations(context.packageName)
+                                if (!batteryUnrestricted) {
+                                    try {
+                                        val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                            data = Uri.parse("package:${context.packageName}")
+                                        }
+                                        context.startActivity(i)
+                                    } catch (_: Exception) {
+                                        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                    }
+                                } else {
+                                    Toast.makeText(context, "Unrestricted battery already active", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            containerColor = if (batteryUnrestricted) BrutalLime else BrutalYellow
+                        )
+                        BrutalCompactButton(
+                            text = "Restart Monitor",
+                            onClick = {
+                                AssistantGuardianService.start(context)
+                                Toast.makeText(context, "24/7 Call Monitor refreshed", Toast.LENGTH_SHORT).show()
+                            },
+                            containerColor = BrutalCyan
+                        )
                     }
                 }
             }
