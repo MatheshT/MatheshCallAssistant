@@ -10,9 +10,10 @@ import androidx.room.RoomDatabase
         CallLogEntity::class,
         MoneyTransactionEntity::class,
         SpamRuleEntity::class,
-        TopPriorityEntity::class
+        TopPriorityEntity::class,
+        SoundScheduleEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -21,6 +22,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun moneyTransactionDao(): MoneyTransactionDao
     abstract fun spamRuleDao(): SpamRuleDao
     abstract fun topPriorityDao(): TopPriorityDao
+    abstract fun soundScheduleDao(): SoundScheduleDao
 
     companion object {
         @Volatile
