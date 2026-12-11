@@ -47,14 +47,16 @@ fun HomeScreen(
 
     var isEnabled by remember { mutableStateOf(prefs.isAssistantEnabled) }
     var ownerName by remember { mutableStateOf(prefs.ownerName) }
-    var selectedTab by remember(initialTab) { mutableIntStateOf(if (initialTab == 6) 0 else initialTab) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(if (initialTab >= 6) 0 else initialTab) }
     var showSimulator by remember(initialTab) { mutableStateOf(initialTab == 6) }
+    var showScheduler by remember(initialTab) { mutableStateOf(initialTab == 7) }
 
     val db = CallAssistantApp.instance.database
     val callLogs by db.callLogDao().getAllLogs().collectAsState(initial = emptyList())
     val spamLogs by db.callLogDao().getSpamLogs().collectAsState(initial = emptyList())
     val transactions by db.moneyTransactionDao().getAllTransactions().collectAsState(initial = emptyList())
     val priorities by db.topPriorityDao().getAllPriorities().collectAsState(initial = emptyList())
+    val soundSchedules by db.soundScheduleDao().getAllSchedules().collectAsState(initial = emptyList())
 
     val totalCalls by db.callLogDao().getTotalCallsCount().collectAsState(initial = 0)
     val urgentCount by db.callLogDao().getUrgentCount().collectAsState(initial = 0)
@@ -78,7 +80,15 @@ fun HomeScreen(
                 isEnabled = isEnabled,
                 ownerName = ownerName,
                 isSimulatorOpen = showSimulator,
-                onOpenSimulator = { showSimulator = !showSimulator },
+                isSchedulerOpen = showScheduler,
+                onOpenSimulator = {
+                    showScheduler = false
+                    showSimulator = !showSimulator
+                },
+                onOpenScheduler = {
+                    showSimulator = false
+                    showScheduler = !showScheduler
+                },
                 onToggleEnabled = {
                     isEnabled = it
                     prefs.isAssistantEnabled = it
@@ -87,9 +97,10 @@ fun HomeScreen(
         },
         bottomBar = {
             BrutalBottomBar(
-                selectedTab = if (showSimulator) -1 else selectedTab,
+                selectedTab = if (showSimulator || showScheduler) -1 else selectedTab,
                 onSelectTab = {
                     showSimulator = false
+                    showScheduler = false
                     selectedTab = it
                 }
             )
@@ -116,7 +127,9 @@ fun HomeScreen(
             )
 
             Box(modifier = Modifier.weight(1f)) {
-                if (showSimulator) {
+                if (showScheduler) {
+                    SoundScheduleScreen(context = context, schedules = soundSchedules)
+                } else if (showSimulator) {
                     SimulatorScreen(context = context)
                 } else {
                     when (selectedTab) {
@@ -126,7 +139,8 @@ fun HomeScreen(
                             prefs = prefs,
                             priorities = priorities,
                             callLogs = callLogs,
-                            transactions = transactions
+                            transactions = transactions,
+                            onOpenScheduler = { showScheduler = true }
                         )
                         2 -> JarvisScreen(
                             context = context,
@@ -152,7 +166,8 @@ fun HomeScreen(
                             brutalDarkMode = brutalDarkMode,
                             onBrutalDarkModeChanged = onBrutalDarkModeChanged,
                             onRequestCallScreeningRole = onRequestCallScreeningRole,
-                            onOwnerNameChanged = { ownerName = it }
+                            onOwnerNameChanged = { ownerName = it },
+                            onOpenScheduler = { showScheduler = true }
                         )
                     }
                 }

@@ -6,6 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,7 +28,9 @@ fun AppHeader(
     isEnabled: Boolean,
     ownerName: String,
     isSimulatorOpen: Boolean = false,
+    isSchedulerOpen: Boolean = false,
     onOpenSimulator: () -> Unit = {},
+    onOpenScheduler: () -> Unit = {},
     onToggleEnabled: (Boolean) -> Unit
 ) {
     val palette = LocalBrutalPalette.current
@@ -67,7 +72,24 @@ fun AppHeader(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (isSchedulerOpen) BrutalYellow else BrutalCyan)
+                        .border(2.dp, palette.border, RoundedCornerShape(5.dp))
+                        .clickable(onClick = onOpenScheduler),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Alarm,
+                        contentDescription = "Sound Alarm Scheduler",
+                        tint = Color(0xFF111111),
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+
                 BrutalCompactButton(
                     text = if (isSimulatorOpen) "CLOSE" else "TEST",
                     onClick = onOpenSimulator,

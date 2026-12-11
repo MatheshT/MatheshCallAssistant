@@ -148,4 +148,12 @@ class JarvisEngineTest {
         val silentMode = JarvisEngine.processCommand("Silent mode", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
         assertEquals(JarvisAction.SetRingerMode("SILENT"), silentMode.action)
     }
+
+    @Test
+    fun `extractWakeCommand parses wake word and ignores unrelated speech`() {
+        assertEquals("what time is it", JarvisEngine.extractWakeCommand("Hey Jarvis what time is it"))
+        assertEquals("call Mom", JarvisEngine.extractWakeCommand("Jarvis, call Mom"))
+        assertEquals("daily briefing", JarvisEngine.extractWakeCommand("Jarvis"))
+        assertNull(JarvisEngine.extractWakeCommand("hello how are you"))
+    }
 }

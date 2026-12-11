@@ -545,4 +545,12 @@ object JarvisEngine {
     private fun containsAny(text: String, vararg needles: String): Boolean {
         return needles.any { text.contains(it) }
     }
+
+    private val WAKE_WORD_REGEX = Regex("\\b(?:hey|ok|hi)?\\s*jarvis\\b[,:\\s]*(.*)", RegexOption.IGNORE_CASE)
+
+    fun extractWakeCommand(spokenText: String): String? {
+        val match = WAKE_WORD_REGEX.find(spokenText.trim()) ?: return null
+        val command = match.groupValues.getOrNull(1)?.trim().orEmpty()
+        return command.ifEmpty { "daily briefing" }
+    }
 }

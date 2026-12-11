@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CallMade
+import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -204,7 +206,12 @@ private fun CallLogCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            if (log.callType == "SMS") Icons.Default.Sms else Icons.AutoMirrored.Filled.PhoneMissed,
+                            when (log.callType) {
+                                "SMS" -> Icons.Default.Sms
+                                "OUTGOING" -> Icons.AutoMirrored.Filled.CallMade
+                                "INCOMING" -> Icons.AutoMirrored.Filled.CallReceived
+                                else -> Icons.AutoMirrored.Filled.PhoneMissed
+                            },
                             contentDescription = null,
                             tint = Color(0xFF111111),
                             modifier = Modifier.size(18.dp)
