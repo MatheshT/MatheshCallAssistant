@@ -8,6 +8,7 @@ class PhoneNumberUtilsTest {
     @Test
     fun `normalize strips spaces and hyphens`() {
         assertEquals("+919876543210", PhoneNumberUtils.normalize("+91 98765-43210"))
+        assertEquals("+919876543210", PhoneNumberUtils.normalize("tel:+91 98765 43210"))
     }
 
     @Test
