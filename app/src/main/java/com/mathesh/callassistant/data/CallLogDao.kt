@@ -18,7 +18,7 @@ interface CallLogDao {
     @Query("SELECT COUNT(*) FROM call_logs WHERE phoneNumber = :phone AND isSpam = 0 AND timestamp >= :sinceMillis")
     suspend fun countRecentCallsFromNumber(phone: String, sinceMillis: Long): Int
 
-    @Query("SELECT COUNT(*) FROM call_logs WHERE isSpam = 0")
+    @Query("SELECT COUNT(*) FROM call_logs WHERE isSpam = 0 AND callType != 'SMS'")
     fun getTotalCallsCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM call_logs WHERE autoReplySent = 1 AND isSpam = 0")
