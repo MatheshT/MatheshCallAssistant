@@ -7,6 +7,10 @@ object PhoneNumberUtils {
 
     fun normalize(input: String): String {
         val trimmed = input.trim()
+            .removePrefix("tel:")
+            .removePrefix("TEL:")
+            .removePrefix("sip:")
+            .trim()
         if (trimmed.isEmpty()) return ""
         return if (trimmed.any { it.isLetter() }) {
             trimmed.uppercase()
