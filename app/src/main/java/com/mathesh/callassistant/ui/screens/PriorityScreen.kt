@@ -56,7 +56,8 @@ fun PriorityScreen(
     prefs: PreferenceHelper,
     priorities: List<TopPriorityEntity>,
     callLogs: List<CallLogEntity>,
-    transactions: List<MoneyTransactionEntity>
+    transactions: List<MoneyTransactionEntity>,
+    onOpenScheduler: () -> Unit = {}
 ) {
     val palette = LocalBrutalPalette.current
     val coroutineScope = rememberCoroutineScope()
@@ -391,7 +392,10 @@ fun PriorityScreen(
                         color = palette.textPrimary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         listOf(
                             "NORMAL" to BrutalLime,
                             "VIBRATE" to BrutalCyan,
@@ -409,6 +413,12 @@ fun PriorityScreen(
                                 contentColor = if (isCurrent) Color(0xFF111111) else palette.textPrimary
                             )
                         }
+                        BrutalCompactButton(
+                            text = "Schedule",
+                            onClick = onOpenScheduler,
+                            containerColor = BrutalYellow,
+                            icon = Icons.Default.Alarm
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
