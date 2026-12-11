@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
             "money" -> 4
             "options" -> 5
             "test" -> 6
+            "schedule" -> 7
             else -> 0
         }
     }
