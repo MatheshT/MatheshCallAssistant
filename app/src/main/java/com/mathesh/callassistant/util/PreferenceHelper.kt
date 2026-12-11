@@ -162,6 +162,10 @@ class PreferenceHelper(context: Context) {
         get() = prefs.getLong(KEY_LAST_LOGGED_TIME, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_LOGGED_TIME, value).apply()
 
+    var lastAppliedScheduleId: Long
+        get() = prefs.getLong(KEY_LAST_APPLIED_SCHEDULE_ID, -1L)
+        set(value) = prefs.edit().putLong(KEY_LAST_APPLIED_SCHEDULE_ID, value).apply()
+
     var loudScheduleEnabled: Boolean
         get() = prefs.getBoolean(KEY_LOUD_SCHEDULE_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_LOUD_SCHEDULE_ENABLED, value).apply()
@@ -221,6 +225,7 @@ class PreferenceHelper(context: Context) {
         private const val KEY_PENDING_LOUD_TRIGGERED = "key_pending_loud_triggered"
         private const val KEY_LAST_LOGGED_NUM = "key_last_logged_num"
         private const val KEY_LAST_LOGGED_TIME = "key_last_logged_time"
+        private const val KEY_LAST_APPLIED_SCHEDULE_ID = "key_last_applied_schedule_id"
         private const val KEY_LOUD_SCHEDULE_ENABLED = "key_loud_schedule_enabled"
         private const val KEY_LOUD_SCHEDULE_START = "key_loud_schedule_start"
         private const val KEY_LOUD_SCHEDULE_END = "key_loud_schedule_end"
