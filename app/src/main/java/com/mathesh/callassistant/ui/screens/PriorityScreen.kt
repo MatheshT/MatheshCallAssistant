@@ -65,6 +65,8 @@ fun PriorityScreen(
     var phoneInput by remember { mutableStateOf("") }
     var relationTag by remember { mutableStateOf("VIP") }
     var feedFilter by remember { mutableStateOf("ALL") } // ALL, CALLS, MONEY
+    var editingMember by remember { mutableStateOf<TopPriorityEntity?>(null) }
+    var hasDndAccess by remember { mutableStateOf(PhoneController.hasDndAccess(context)) }
 
     var loudEnabled by remember { mutableStateOf(prefs.loudAlertEnabled) }
     var loudDuration by remember { mutableFloatStateOf(prefs.loudAlertDurationSeconds.toFloat()) }
@@ -276,7 +278,7 @@ fun PriorityScreen(
                                 )
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             BrutalCompactButton(
                                 text = if (entry.loudAlertEnabled) "LOUD" else "QUIET",
                                 onClick = {
@@ -290,10 +292,17 @@ fun PriorityScreen(
                                 contentColor = if (entry.loudAlertEnabled) Color(0xFF111111) else palette.textPrimary
                             )
                             IconButton(
+                                onClick = { editingMember = entry },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit", tint = palette.textPrimary, modifier = Modifier.size(17.dp))
+                            }
+                            IconButton(
                                 onClick = {
                                     coroutineScope.launch(Dispatchers.IO) {
                                         CallAssistantApp.instance.database.topPriorityDao().delete(entry)
                                     }
+                                    Toast.makeText(context, "Removed ${entry.displayName}", Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.size(28.dp)
                             ) {
@@ -340,6 +349,38 @@ fun PriorityScreen(
                             }
                         }
                     )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (hasDndAccess) "DND BYPASS: GRANTED" else "DND BYPASS: NOT GRANTED",
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                color = if (hasDndAccess) BrutalGreen else BrutalRed
+                            )
+                            Text(
+                                text = "Needed on Android to change Silent/DND & alarm volume.",
+                                fontSize = 10.sp,
+                                color = palette.textSecondary
+                            )
+                        }
+                        BrutalCompactButton(
+                            text = if (hasDndAccess) "Refresh" else "Grant DND",
+                            onClick = {
+                                hasDndAccess = PhoneController.hasDndAccess(context)
+                                if (!hasDndAccess) {
+                                    PhoneController.openDndAccessSettings(context)
+                                }
+                            },
+                            containerColor = if (hasDndAccess) BrutalLime else BrutalYellow
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -594,6 +635,96 @@ fun PriorityScreen(
                 PriorityFeedCard(item = item, context = context)
             }
         }
+    }
+
+    // Edit Priority Member Dialog
+    editingMember?.let { member ->
+        var editName by remember(member.id) { mutableStateOf(member.displayName) }
+        var editPhone by remember(member.id) { mutableStateOf(member.phoneNumber.orEmpty()) }
+        var editTag by remember(member.id) { mutableStateOf(member.relationTag) }
+        var editLoud by remember(member.id) { mutableStateOf(member.loudAlertEnabled) }
+
+        AlertDialog(
+            onDismissRequest = { editingMember = null },
+            containerColor = palette.surface,
+            title = {
+                Text(
+                    "EDIT PRIORITY MEMBER",
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 15.sp,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text("Caller / Sender Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editPhone,
+                        onValueChange = { editPhone = it },
+                        label = { Text("Mobile Number") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("VIP", "FAMILY", "BOSS", "BANK").forEach { tag ->
+                            val selected = editTag == tag
+                            BrutalCompactButton(
+                                text = tag,
+                                onClick = { editTag = tag },
+                                containerColor = if (selected) BrutalYellow else palette.surfaceAlt,
+                                contentColor = if (selected) Color(0xFF111111) else palette.textPrimary
+                            )
+                        }
+                    }
+                    PrioritySwitchRow(
+                        title = "Loud Alert in Silent Mode",
+                        subtitle = "Ring loudly when this member contacts you",
+                        checked = editLoud,
+                        onCheckedChange = { editLoud = it }
+                    )
+                }
+            },
+            confirmButton = {
+                BrutalCompactButton(
+                    text = "Save",
+                    onClick = {
+                        val cleanName = editName.trim()
+                        val cleanPhone = editPhone.trim().takeIf { it.isNotEmpty() }
+                        if (cleanName.isEmpty() && cleanPhone == null) {
+                            Toast.makeText(context, "Enter a name or phone number", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val updated = member.copy(
+                                displayName = cleanName.ifEmpty { cleanPhone!! },
+                                phoneNumber = cleanPhone,
+                                relationTag = editTag,
+                                loudAlertEnabled = editLoud
+                            )
+                            coroutineScope.launch(Dispatchers.IO) {
+                                CallAssistantApp.instance.database.topPriorityDao().update(updated)
+                            }
+                            editingMember = null
+                            Toast.makeText(context, "Updated ${updated.displayName}", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    containerColor = BrutalLime
+                )
+            },
+            dismissButton = {
+                BrutalCompactButton(
+                    text = "Cancel",
+                    onClick = { editingMember = null },
+                    containerColor = palette.surfaceAlt,
+                    contentColor = palette.textPrimary
+                )
+            }
+        )
     }
 }
 
