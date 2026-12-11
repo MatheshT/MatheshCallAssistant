@@ -4,8 +4,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -18,6 +20,10 @@ import androidx.core.content.ContextCompat
 import com.mathesh.callassistant.MainActivity
 import com.mathesh.callassistant.R
 import com.mathesh.callassistant.receiver.CallEventProcessor
+import com.mathesh.callassistant.util.SoundScheduleManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class AssistantGuardianService : Service() {
 
@@ -25,12 +31,14 @@ class AssistantGuardianService : Service() {
     private var telephonyCallback: Any? = null
     @Suppress("DEPRECATION")
     private var phoneStateListener: PhoneStateListener? = null
+    private var timeTickReceiver: BroadcastReceiver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         registerCallStateObserver()
+        registerTimeTickObserver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -46,7 +54,24 @@ class AssistantGuardianService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        CoroutineScope(Dispatchers.IO).launch {
+            SoundScheduleManager.evaluateAndReschedule(applicationContext)
+        }
         return START_STICKY
+    }
+
+    private fun registerTimeTickObserver() {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent?) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    SoundScheduleManager.evaluateAndReschedule(applicationContext)
+                }
+            }
+        }
+        timeTickReceiver = receiver
+        try {
+            registerReceiver(receiver, IntentFilter(Intent.ACTION_TIME_TICK))
+        } catch (_: Exception) {}
     }
 
     private fun registerCallStateObserver() {
@@ -96,6 +121,9 @@ class AssistantGuardianService : Service() {
                     telephonyManager?.listen(it, PhoneStateListener.LISTEN_NONE)
                 }
             }
+        } catch (_: Exception) {}
+        try {
+            timeTickReceiver?.let { unregisterReceiver(it) }
         } catch (_: Exception) {}
         super.onDestroy()
     }
