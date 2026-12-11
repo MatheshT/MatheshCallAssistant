@@ -7,7 +7,9 @@ import androidx.annotation.RequiresApi
 import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.SpamRuleEntity
+import com.mathesh.callassistant.detector.PriorityMatcher
 import com.mathesh.callassistant.detector.SpamCallDetector
+import com.mathesh.callassistant.receiver.CallEventProcessor
 import com.mathesh.callassistant.util.ContactHelper
 import com.mathesh.callassistant.util.NotificationHelper
 import com.mathesh.callassistant.util.PreferenceHelper
@@ -22,7 +24,15 @@ class AssistantCallScreeningService : CallScreeningService() {
         val number = callDetails.handle?.schemeSpecificPart ?: ""
         val prefs = PreferenceHelper(applicationContext)
 
-        if (!prefs.isAssistantEnabled || !prefs.spamDetectionEnabled || number.isBlank()) {
+        if (!prefs.isAssistantEnabled || number.isBlank()) {
+            respondToCall(callDetails, CallResponse.Builder().build())
+            return
+        }
+
+        // Capture incoming number immediately for CallEventProcessor & Priority Loud Ring
+        CallEventProcessor.onCallScreened(applicationContext, number)
+
+        if (!prefs.spamDetectionEnabled) {
             respondToCall(callDetails, CallResponse.Builder().build())
             return
         }
@@ -30,9 +40,17 @@ class AssistantCallScreeningService : CallScreeningService() {
         CoroutineScope(Dispatchers.IO).launch {
             val db = CallAssistantApp.instance.database
             val ruleDao = db.spamRuleDao()
+            val priorities = db.topPriorityDao().getAllPrioritiesSync()
+            val contactName = ContactHelper.getContactName(applicationContext, number)
+
+            // Never reject Top Priority contacts
+            if (PriorityMatcher.findMatch(number, contactName, priorities) != null) {
+                respondToCall(callDetails, CallResponse.Builder().build())
+                return@launch
+            }
+
             val blocked = ruleDao.getValuesByType(SpamRuleEntity.TYPE_BLOCK_NUMBER).toSet()
             val allowed = ruleDao.getValuesByType(SpamRuleEntity.TYPE_ALLOW_NUMBER).toSet()
-            val contactName = ContactHelper.getContactName(applicationContext, number)
 
             val spamResult = SpamCallDetector.analyze(
                 phoneNumber = number,
