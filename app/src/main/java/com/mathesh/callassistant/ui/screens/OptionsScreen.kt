@@ -54,7 +54,8 @@ fun OptionsScreen(
     brutalDarkMode: Boolean,
     onBrutalDarkModeChanged: (Boolean) -> Unit,
     onRequestCallScreeningRole: () -> Unit,
-    onOwnerNameChanged: (String) -> Unit
+    onOwnerNameChanged: (String) -> Unit,
+    onOpenScheduler: () -> Unit = {}
 ) {
     val palette = LocalBrutalPalette.current
     val coroutineScope = rememberCoroutineScope()
@@ -142,7 +143,7 @@ fun OptionsScreen(
                         fontSize = 11.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
                             "NORMAL" to BrutalLime,
                             "VIBRATE" to BrutalCyan,
@@ -161,6 +162,13 @@ fun OptionsScreen(
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    BrutalButton(
+                        text = "Open Sound Alarm Scheduler",
+                        onClick = onOpenScheduler,
+                        containerColor = BrutalYellow,
+                        icon = Icons.Default.Alarm
+                    )
                 }
             }
         }
