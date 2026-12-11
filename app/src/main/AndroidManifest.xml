@@ -11,6 +11,7 @@
 
     <!-- Device Control Permissions -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
@@ -94,7 +95,12 @@
             android:name=".receiver.LoudAlertStopReceiver"
             android:exported="false" />
 
-        <!-- Auto-start 24/7 Guardian & Jarvis after Reboot -->
+        <!-- Sound Mode Alarm Schedule Trigger -->
+        <receiver
+            android:name=".receiver.SoundScheduleReceiver"
+            android:exported="false" />
+
+        <!-- Auto-start 24/7 Guardian & Reschedule Sound Alarms after Reboot/Time Change -->
         <receiver
             android:name=".receiver.BootReceiver"
             android:enabled="true"
@@ -102,6 +108,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
 
