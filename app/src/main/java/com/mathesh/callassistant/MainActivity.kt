@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import com.mathesh.callassistant.service.AssistantGuardianService
 import com.mathesh.callassistant.ui.HomeScreen
 import com.mathesh.callassistant.ui.theme.MatheshCallAssistantTheme
 import com.mathesh.callassistant.util.PreferenceHelper
@@ -34,7 +35,8 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.SEND_SMS,
                 Manifest.permission.RECEIVE_SMS,
                 Manifest.permission.READ_SMS,
-                Manifest.permission.READ_CONTACTS
+                Manifest.permission.READ_CONTACTS,
+                Manifest.permission.RECORD_AUDIO
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 list.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             checkPermissions()
+            AssistantGuardianService.start(this)
         }
 
     private val roleLauncher =
@@ -58,6 +61,7 @@ class MainActivity : ComponentActivity() {
         brutalDarkMode = PreferenceHelper(this).brutalDarkMode
         checkPermissions()
         checkCallScreeningRole()
+        AssistantGuardianService.start(this)
 
         setContent {
             MatheshCallAssistantTheme(darkTheme = brutalDarkMode) {
@@ -83,6 +87,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         checkPermissions()
         checkCallScreeningRole()
+        AssistantGuardianService.start(this)
     }
 
     private fun tabFromIntent(intent: Intent?): Int {
