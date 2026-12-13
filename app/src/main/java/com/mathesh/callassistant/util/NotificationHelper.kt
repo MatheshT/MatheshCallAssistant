@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.mathesh.callassistant.MainActivity
 import com.mathesh.callassistant.R
+import com.mathesh.callassistant.detector.PhoneNumberUtils
 
 object NotificationHelper {
 
@@ -87,6 +88,8 @@ object NotificationHelper {
         )
     }
 
+    private fun safeRequestId(key: String): Int = key.hashCode() and 0x7FFFFFFF
+
     fun showAutoSmsSentNotification(context: Context, callerName: String, phoneNumber: String, ownerName: String) {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_ALERTS)
             .setSmallIcon(R.drawable.ic_app_logo)
@@ -98,7 +101,7 @@ object NotificationHelper {
             .build()
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(phoneNumber.hashCode(), notification)
+        manager.notify(safeRequestId(phoneNumber), notification)
     }
 
     fun showCallerReplyNotification(
@@ -110,31 +113,35 @@ object NotificationHelper {
         intentTag: String? = null,
         isUrgent: Boolean = false
     ) {
-        val callIntent = Intent(Intent.ACTION_DIAL).apply {
-            data = Uri.parse("tel:$phoneNumber")
+        val safeDial = PhoneNumberUtils.sanitizeDialable(phoneNumber)
+        val callPendingIntent = safeDial?.let { dialNum ->
+            val callIntent = Intent(Intent.ACTION_DIAL).apply {
+                data = Uri.fromParts("tel", dialNum, null)
+            }
+            PendingIntent.getActivity(
+                context,
+                safeRequestId(phoneNumber + "_call"),
+                callIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
-        val callPendingIntent = PendingIntent.getActivity(
-            context,
-            phoneNumber.hashCode(),
-            callIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
 
         val titlePrefix = if (isUrgent) "🚨 [$intentTag] Urgent Message" else "Message for $ownerName"
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID_REPLIES)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID_REPLIES)
             .setSmallIcon(R.drawable.ic_app_logo)
             .setContentTitle("$titlePrefix from $callerName")
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("\"$message\"\n\nCaller: $phoneNumber"))
+            .setContentText(message.take(240))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("\"${message.take(500)}\"\n\nCaller: $phoneNumber"))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(openAppPendingIntent(context, 11, "inbox"))
-            .addAction(android.R.drawable.ic_menu_call, "Call Back", callPendingIntent)
             .setAutoCancel(true)
-            .build()
+        if (callPendingIntent != null) {
+            builder.addAction(android.R.drawable.ic_menu_call, "Call Back", callPendingIntent)
+        }
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify((phoneNumber + "_reply").hashCode(), notification)
+        manager.notify(safeRequestId(phoneNumber + "_reply"), builder.build())
     }
 
     fun showUrgentRepeatCallNotification(
@@ -143,29 +150,33 @@ object NotificationHelper {
         phoneNumber: String,
         attemptCount: Int
     ) {
-        val callIntent = Intent(Intent.ACTION_DIAL).apply {
-            data = Uri.parse("tel:$phoneNumber")
+        val safeDial = PhoneNumberUtils.sanitizeDialable(phoneNumber)
+        val callPendingIntent = safeDial?.let { dialNum ->
+            val callIntent = Intent(Intent.ACTION_DIAL).apply {
+                data = Uri.fromParts("tel", dialNum, null)
+            }
+            PendingIntent.getActivity(
+                context,
+                safeRequestId(phoneNumber + "_urgent_call"),
+                callIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
-        val callPendingIntent = PendingIntent.getActivity(
-            context,
-            phoneNumber.hashCode() + 99,
-            callIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID_REPLIES)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID_REPLIES)
             .setSmallIcon(R.drawable.ic_app_logo)
             .setContentTitle("🚨 URGENT REPEAT CALL ($attemptCount×)")
             .setContentText("$callerName ($phoneNumber) called $attemptCount times in 5 mins!")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(openAppPendingIntent(context, 12, "inbox"))
-            .addAction(android.R.drawable.ic_menu_call, "Call Back Now", callPendingIntent)
             .setAutoCancel(true)
-            .build()
+        if (callPendingIntent != null) {
+            builder.addAction(android.R.drawable.ic_menu_call, "Call Back Now", callPendingIntent)
+        }
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify((phoneNumber + "_urgent").hashCode(), notification)
+        manager.notify(safeRequestId(phoneNumber + "_urgent"), builder.build())
     }
 
     fun showSpamCallNotification(

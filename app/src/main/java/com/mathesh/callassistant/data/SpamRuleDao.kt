@@ -23,4 +23,7 @@ interface SpamRuleDao {
 
     @Query("DELETE FROM spam_rules WHERE value = :value AND ruleType = :type")
     suspend fun deleteByValueAndType(value: String, type: String)
+
+    @Query("DELETE FROM spam_rules")
+    suspend fun clearAll()
 }

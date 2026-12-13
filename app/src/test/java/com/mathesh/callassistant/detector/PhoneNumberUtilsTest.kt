@@ -25,4 +25,16 @@ class PhoneNumberUtilsTest {
         assertTrue(PhoneNumberUtils.isInternational("+14155551234"))
         assertFalse(PhoneNumberUtils.isInternational("+919876543210"))
     }
+
+    @Test
+    fun `sanitizeDialable blocks ussd mmi and invalid uri characters`() {
+        assertNull(PhoneNumberUtils.sanitizeDialable("*21*9876543210#"))
+        assertNull(PhoneNumberUtils.sanitizeDialable("#31#9876543210"))
+        assertNull(PhoneNumberUtils.sanitizeDialable("9876543210;postd=123"))
+        assertNull(PhoneNumberUtils.sanitizeDialable("AD-HDFCBK"))
+        assertEquals("+919876543210", PhoneNumberUtils.sanitizeDialable("tel:+91 98765-43210"))
+        assertTrue(PhoneNumberUtils.isSafeSmsRecipient("+919876543210"))
+        assertFalse(PhoneNumberUtils.isSafeSmsRecipient("*99#"))
+        assertFalse(PhoneNumberUtils.isSafeSmsRecipient("1800"))
+    }
 }

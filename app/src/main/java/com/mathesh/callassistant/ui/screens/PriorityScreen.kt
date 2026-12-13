@@ -42,6 +42,7 @@ import com.mathesh.callassistant.ui.components.BrutalCard
 import com.mathesh.callassistant.ui.components.BrutalCompactButton
 import com.mathesh.callassistant.ui.components.BrutalSectionHeader
 import com.mathesh.callassistant.ui.theme.*
+import com.mathesh.callassistant.util.MoneyVoiceAnnouncer
 import com.mathesh.callassistant.util.PhoneController
 import com.mathesh.callassistant.util.PreferenceHelper
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +71,8 @@ fun PriorityScreen(
     var hasDndAccess by remember { mutableStateOf(PhoneController.hasDndAccess(context)) }
 
     var loudEnabled by remember { mutableStateOf(prefs.loudAlertEnabled) }
+    var vipVoiceBypass by remember { mutableStateOf(prefs.vipVoiceInSilentVibrate) }
+    var vipVoiceOnlyNoAlarm by remember { mutableStateOf(prefs.vipVoiceOnlyNoAlarm) }
     var loudDuration by remember { mutableFloatStateOf(prefs.loudAlertDurationSeconds.toFloat()) }
     var loudVolume by remember { mutableIntStateOf(prefs.loudAlertVolumePercent) }
     var loudOnCall by remember { mutableStateOf(prefs.loudOnPriorityCall) }
@@ -330,11 +333,29 @@ fun PriorityScreen(
 
                     PrioritySwitchRow(
                         title = "Bypass Silent & Vibrate Mode",
-                        subtitle = "Use Android Alarm stream for urgent VIP alerts",
+                        subtitle = "Allow VIP alerts when phone is on Silent or Vibrate",
                         checked = loudEnabled,
                         onCheckedChange = {
                             loudEnabled = it
                             prefs.loudAlertEnabled = it
+                        }
+                    )
+                    PrioritySwitchRow(
+                        title = "VIP Voice Even in Vibrate / Silent",
+                        subtitle = "Speak VIP caller & message name on Alarm stream in Silent/Vibrate",
+                        checked = vipVoiceBypass,
+                        onCheckedChange = {
+                            vipVoiceBypass = it
+                            prefs.vipVoiceInSilentVibrate = it
+                        }
+                    )
+                    PrioritySwitchRow(
+                        title = "VIP Voice Only (No Alarm Ringtone)",
+                        subtitle = "Play spoken VIP voice only without starting alarm siren",
+                        checked = vipVoiceOnlyNoAlarm,
+                        onCheckedChange = {
+                            vipVoiceOnlyNoAlarm = it
+                            prefs.vipVoiceOnlyNoAlarm = it
                         }
                     )
                     PrioritySwitchRow(
@@ -346,7 +367,7 @@ fun PriorityScreen(
                             prefs.autoSwitchToNormalOnPriority = it
                             if (it && !PhoneController.hasDndAccess(context)) {
                                 PhoneController.openDndAccessSettings(context)
-                                Toast.makeText(context, "Allow DND access for Mathesh Power House", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Allow DND access for RingMind", Toast.LENGTH_LONG).show()
                             }
                         }
                     )
@@ -552,6 +573,22 @@ fun PriorityScreen(
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
+                    BrutalButton(
+                        text = "Test VIP Voice ($currentRingerMode)",
+                        onClick = {
+                            currentRingerMode = PhoneController.getCurrentRingerMode(context)
+                            val decision = MoneyVoiceAnnouncer.announceWithPolicy(
+                                context = context,
+                                message = "Priority test. VIP voice alert active in $currentRingerMode mode.",
+                                isVip = true,
+                                vipMemberEnabled = true
+                            )
+                            Toast.makeText(context, decision.reason, Toast.LENGTH_SHORT).show()
+                        },
+                        containerColor = BrutalLime,
+                        icon = Icons.Default.RecordVoiceOver
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.weight(1f)) {
                             BrutalButton(

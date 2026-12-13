@@ -55,4 +55,29 @@ object PhoneNumberUtils {
         if (!norm.startsWith("+")) return false
         return !norm.startsWith("+$localCountryCode")
     }
+
+    /**
+     * Strictly sanitizes a phone number before passing to `tel:`, `smsto:`, `ACTION_CALL`,
+     * or `SmsManager`. Rejects USSD/MMI characters (`*`, `#`), DTMF pauses (`;`, `,`), and
+     * alphanumeric or invalid strings to prevent dialer/URI injection.
+     */
+    fun sanitizeDialable(input: String?): String? {
+        val raw = input?.trim() ?: return null
+        if (raw.isEmpty()) return null
+        if (raw.contains('*') || raw.contains('#') || raw.contains(';') || raw.contains(',')) {
+            return null
+        }
+        val norm = normalize(raw)
+        if (norm.isEmpty() || isAlphanumericSender(norm)) return null
+        val hasPlus = norm.startsWith("+")
+        val digits = digitsOnly(norm)
+        if (digits.length !in 3..15) return null
+        return if (hasPlus) "+$digits" else digits
+    }
+
+    fun isSafeSmsRecipient(input: String?): Boolean {
+        val sanitized = sanitizeDialable(input) ?: return false
+        val digits = digitsOnly(sanitized)
+        return digits.length in 10..15
+    }
 }

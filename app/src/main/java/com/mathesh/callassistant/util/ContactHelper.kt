@@ -1,13 +1,21 @@
 package com.mathesh.callassistant.util
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
+import androidx.core.content.ContextCompat
 
 object ContactHelper {
 
     fun getContactName(context: Context, phoneNumber: String?): String? {
         if (phoneNumber.isNullOrEmpty()) return null
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
 
         try {
             val uri = Uri.withAppendedPath(
@@ -25,8 +33,7 @@ object ContactHelper {
                     }
                 }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
         }
         return null
     }
@@ -34,6 +41,11 @@ object ContactHelper {
     fun findContactPhoneByName(context: Context, queryName: String): Pair<String, String>? {
         val cleaned = queryName.trim()
         if (cleaned.isEmpty()) return null
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
 
         try {
             val projection = arrayOf(
@@ -62,8 +74,7 @@ object ContactHelper {
                     }
                 }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
         }
         return null
     }

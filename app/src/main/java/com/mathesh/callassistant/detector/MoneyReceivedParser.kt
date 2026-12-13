@@ -3,6 +3,14 @@ package com.mathesh.callassistant.detector
 import java.text.NumberFormat
 import java.util.Locale
 
+data class MoneyExtraDetails(
+    val bankName: String,
+    val accountNumber: String? = null,
+    val availableBalance: String? = null,
+    val upiId: String? = null,
+    val category: String = "BANK CREDIT"
+)
+
 object MoneyReceivedParser {
 
     private val CREDIT_KEYWORDS = Regex(
@@ -32,28 +40,96 @@ object MoneyReceivedParser {
         RegexOption.IGNORE_CASE
     )
 
+    private val ACCOUNT_REGEX = Regex(
+        "(?:A/c|Acct|Account|Card)(?:\\s*(?:No\\.?|ending|number))?[:\\s#-]*([Xx*]*[0-9]{3,6})",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val BALANCE_REGEX = Regex(
+        "(?:Avl\\.?\\s*Bal(?:ance)?|Available\\s*Bal(?:ance)?|Total\\s*Bal|Bal(?:ance)?)[:\\s-]*(?:is\\s*)?(?:₹|Rs\\.?|INR|USD|\\$)?\\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\\.[0-9]{1,2})?|[0-9]+(?:\\.[0-9]{1,2})?)",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val UPI_ID_REGEX = Regex("\\b([A-Za-z0-9._-]+@[A-Za-z0-9]{2,})\\b")
+
+    fun extractDetails(
+        smsSender: String,
+        rawMessage: String,
+        paymentMethod: String
+    ): MoneyExtraDetails {
+        val bankName = detectBankName(smsSender, rawMessage)
+        val account = ACCOUNT_REGEX.find(rawMessage)?.groupValues?.getOrNull(1)?.uppercase()
+        val balNum = BALANCE_REGEX.find(rawMessage)?.groupValues?.getOrNull(1)
+        val availableBalance = balNum?.let { "₹$it" }
+        val upiId = UPI_ID_REGEX.find(rawMessage)?.groupValues?.getOrNull(1)
+        val category = classifyIncomeCategory(rawMessage, paymentMethod)
+        return MoneyExtraDetails(
+            bankName = bankName,
+            accountNumber = account,
+            availableBalance = availableBalance,
+            upiId = upiId,
+            category = category
+        )
+    }
+
+    private fun detectBankName(sender: String, body: String): String {
+        val combined = "$sender $body".uppercase()
+        return when {
+            combined.contains("HDFC") -> "HDFC Bank"
+            combined.contains("SBI") -> "State Bank of India"
+            combined.contains("ICICI") -> "ICICI Bank"
+            combined.contains("AXIS") -> "Axis Bank"
+            combined.contains("KOTAK") -> "Kotak Mahindra"
+            combined.contains("CANARA") -> "Canara Bank"
+            combined.contains("IOB") -> "Indian Overseas Bank"
+            combined.contains("UNION") -> "Union Bank"
+            combined.contains("BOB") || combined.contains("BARODA") -> "Bank of Baroda"
+            combined.contains("PNB") -> "Punjab National Bank"
+            combined.contains("IDFC") -> "IDFC First Bank"
+            combined.contains("INDUS") -> "IndusInd Bank"
+            combined.contains("YESB") || combined.contains("YES BANK") -> "Yes Bank"
+            combined.contains("PHONEPE") -> "PhonePe Wallet"
+            combined.contains("GPAY") || combined.contains("GOOGLE PAY") -> "Google Pay"
+            combined.contains("PAYTM") -> "Paytm Bank / Wallet"
+            else -> sender.ifBlank { "Bank / UPI" }
+        }
+    }
+
+    private fun classifyIncomeCategory(body: String, paymentMethod: String): String {
+        val lower = body.lowercase()
+        return when {
+            lower.contains("salary") || lower.contains("payroll") || lower.contains("stipend") -> "SALARY"
+            lower.contains("refund") || lower.contains("cashback") || lower.contains("reward") -> "REFUND / REWARD"
+            lower.contains("interest") || lower.contains("dividend") -> "INTEREST / YIELD"
+            paymentMethod in listOf("NEFT", "RTGS", "IMPS") -> "BANK TRANSFER"
+            paymentMethod in listOf("Google Pay", "PhonePe", "Paytm", "BHIM UPI", "UPI") -> "UPI INCOME"
+            else -> "DIRECT CREDIT"
+        }
+    }
+
     fun parse(sender: String, body: String): MoneyTransactionResult {
-        if (body.isBlank()) {
-            return MoneyTransactionResult(isMoneyReceived = false, rawMessage = body)
+        val safeBody = body.take(1500)
+        if (safeBody.isBlank()) {
+            return MoneyTransactionResult(isMoneyReceived = false, rawMessage = safeBody)
         }
 
         // Reject debits, OTPs, payment requests, loan promos, failed txns
-        if (NEGATIVE_KEYWORDS.containsMatchIn(body)) {
-            return MoneyTransactionResult(isMoneyReceived = false, rawMessage = body)
+        if (NEGATIVE_KEYWORDS.containsMatchIn(safeBody)) {
+            return MoneyTransactionResult(isMoneyReceived = false, rawMessage = safeBody)
         }
 
         // Require credit indicator
-        if (!CREDIT_KEYWORDS.containsMatchIn(body)) {
-            return MoneyTransactionResult(isMoneyReceived = false, rawMessage = body)
+        if (!CREDIT_KEYWORDS.containsMatchIn(safeBody)) {
+            return MoneyTransactionResult(isMoneyReceived = false, rawMessage = safeBody)
         }
 
-        val amountMatch = AMOUNT_REGEX.find(body)
-            ?: return MoneyTransactionResult(isMoneyReceived = false, rawMessage = body)
+        val amountMatch = AMOUNT_REGEX.find(safeBody)
+            ?: return MoneyTransactionResult(isMoneyReceived = false, rawMessage = safeBody)
 
         val numericText = amountMatch.groupValues[1].replace(",", "")
         val amount = numericText.toDoubleOrNull()
         if (amount == null || amount <= 0.0) {
-            return MoneyTransactionResult(isMoneyReceived = false, rawMessage = body)
+            return MoneyTransactionResult(isMoneyReceived = false, rawMessage = safeBody)
         }
 
         val rawCurrency = CURRENCY_REGEX.find(amountMatch.value)?.value?.uppercase() ?: "INR"
@@ -63,9 +139,9 @@ object MoneyReceivedParser {
         }
 
         val formattedAmount = formatAmount(amount, currency)
-        val paymentMethod = detectPaymentMethod(body, sender)
-        val source = extractSource(body, sender)
-        val refId = UTR_REGEX.find(body)?.groupValues?.getOrNull(1)?.trim()
+        val paymentMethod = detectPaymentMethod(safeBody, sender)
+        val source = extractSource(safeBody, sender)
+        val refId = UTR_REGEX.find(safeBody)?.groupValues?.getOrNull(1)?.trim()
 
         return MoneyTransactionResult(
             isMoneyReceived = true,
@@ -75,7 +151,7 @@ object MoneyReceivedParser {
             senderSource = source,
             paymentMethod = paymentMethod,
             referenceId = refId,
-            rawMessage = body
+            rawMessage = safeBody
         )
     }
 

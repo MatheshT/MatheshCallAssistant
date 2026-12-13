@@ -1,8 +1,12 @@
 package com.mathesh.callassistant.ui.screens
 
 import android.app.Activity
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -81,6 +85,37 @@ fun JarvisScreen(
 
     var inputText by remember { mutableStateOf("") }
     var voiceEnabled by remember { mutableStateOf(true) }
+    var currentRingerMode by remember { mutableStateOf(PhoneController.getCurrentRingerMode(context)) }
+    var voiceAllowedDecision by remember { mutableStateOf(voiceHelper.evaluateVoiceAllowed()) }
+
+    fun refreshVoiceModeState() {
+        currentRingerMode = PhoneController.getCurrentRingerMode(context)
+        voiceAllowedDecision = voiceHelper.evaluateVoiceAllowed()
+        if (!voiceAllowedDecision.shouldSpeak) {
+            voiceHelper.stop()
+        }
+    }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                refreshVoiceModeState()
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+        }
+        try {
+            context.registerReceiver(receiver, filter)
+        } catch (_: Exception) {}
+        refreshVoiceModeState()
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (_: Exception) {}
+        }
+    }
     val messages = remember {
         mutableStateListOf(
             JarvisChatItem(
@@ -140,7 +175,9 @@ fun JarvisScreen(
                 null
             }
             is JarvisAction.SpeakText -> {
-                voiceHelper.speak(act.text)
+                if (voiceEnabled) {
+                    voiceHelper.speak(act.text)
+                }
                 null
             }
             // Full Phone Control Execution
@@ -185,6 +222,7 @@ fun JarvisScreen(
             transactions = transactions
         )
         val actionOutput = executeAction(res)
+        refreshVoiceModeState()
         val finalReply = actionOutput ?: res.reply
         val finalSpeech = actionOutput ?: res.speechText
 
@@ -197,7 +235,7 @@ fun JarvisScreen(
                 speechText = finalSpeech
             )
         )
-        if (voiceEnabled && res.action !is JarvisAction.SpeakText) {
+        if (voiceEnabled && voiceAllowedDecision.shouldSpeak && res.action !is JarvisAction.SpeakText) {
             voiceHelper.speak(finalSpeech)
         }
         inputText = ""
@@ -233,13 +271,28 @@ fun JarvisScreen(
                 ) {
                     BrutalSectionHeader("Jarvis Full Control", BrutalLime, Icons.Default.AutoAwesome)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val isVoiceActive = voiceEnabled && voiceAllowedDecision.shouldSpeak
+                        val voiceLabel = when {
+                            !voiceAllowedDecision.shouldSpeak -> "MUTED ($currentRingerMode)"
+                            voiceEnabled -> "Voice ON"
+                            else -> "Muted"
+                        }
                         BrutalCompactButton(
-                            text = if (voiceEnabled) "Voice ON" else "Muted",
+                            text = voiceLabel,
                             onClick = {
-                                voiceEnabled = !voiceEnabled
-                                if (!voiceEnabled) voiceHelper.stop()
+                                refreshVoiceModeState()
+                                if (!voiceAllowedDecision.shouldSpeak) {
+                                    Toast.makeText(
+                                        context,
+                                        voiceAllowedDecision.reason,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    voiceEnabled = !voiceEnabled
+                                    if (!voiceEnabled) voiceHelper.stop()
+                                }
                             },
-                            containerColor = if (voiceEnabled) BrutalLime else BrutalRed,
+                            containerColor = if (isVoiceActive) BrutalLime else BrutalRed,
                             icon = Icons.AutoMirrored.Filled.VolumeUp
                         )
                         BrutalCompactButton(
@@ -304,8 +357,14 @@ fun JarvisScreen(
                             if (!msg.isUser && !msg.speechText.isNullOrBlank()) {
                                 BrutalCompactButton(
                                     text = "Speak",
-                                    onClick = { voiceHelper.speak(msg.speechText) },
-                                    containerColor = BrutalYellow,
+                                    onClick = {
+                                        refreshVoiceModeState()
+                                        val decision = voiceHelper.speak(msg.speechText)
+                                        if (!decision.shouldSpeak) {
+                                            Toast.makeText(context, decision.reason, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    containerColor = if (voiceAllowedDecision.shouldSpeak) BrutalYellow else palette.surfaceAlt,
                                     icon = Icons.AutoMirrored.Filled.VolumeUp
                                 )
                             }

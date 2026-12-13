@@ -25,8 +25,16 @@ class PreferenceHelper(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_AUTO_REPLY_ENABLED, value).apply()
 
     var autoReplyContactsOnly: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_REPLY_CONTACTS_ONLY, false)
+        get() = prefs.getBoolean(KEY_AUTO_REPLY_CONTACTS_ONLY, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_REPLY_CONTACTS_ONLY, value).apply()
+
+    var autoReplyAuthorizedOnly: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_REPLY_AUTHORIZED_ONLY, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_REPLY_AUTHORIZED_ONLY, value).apply()
+
+    var skipCompanyCalls: Boolean
+        get() = prefs.getBoolean(KEY_SKIP_COMPANY_CALLS, true)
+        set(value) = prefs.edit().putBoolean(KEY_SKIP_COMPANY_CALLS, value).apply()
 
     var scheduleEnabled: Boolean
         get() = prefs.getBoolean(KEY_SCHEDULE_ENABLED, false)
@@ -126,6 +134,18 @@ class PreferenceHelper(context: Context) {
         get() = prefs.getBoolean(KEY_JARVIS_PROACTIVE_VOICE, true)
         set(value) = prefs.edit().putBoolean(KEY_JARVIS_PROACTIVE_VOICE, value).apply()
 
+    var voiceNormalModeOnly: Boolean
+        get() = prefs.getBoolean(KEY_VOICE_NORMAL_MODE_ONLY, true)
+        set(value) = prefs.edit().putBoolean(KEY_VOICE_NORMAL_MODE_ONLY, value).apply()
+
+    var vipVoiceInSilentVibrate: Boolean
+        get() = prefs.getBoolean(KEY_VIP_VOICE_SILENT_VIBRATE, true)
+        set(value) = prefs.edit().putBoolean(KEY_VIP_VOICE_SILENT_VIBRATE, value).apply()
+
+    var vipVoiceOnlyNoAlarm: Boolean
+        get() = prefs.getBoolean(KEY_VIP_VOICE_ONLY_NO_ALARM, true)
+        set(value) = prefs.edit().putBoolean(KEY_VIP_VOICE_ONLY_NO_ALARM, value).apply()
+
     var logAnsweredCalls: Boolean
         get() = prefs.getBoolean(KEY_LOG_ANSWERED_CALLS, true)
         set(value) = prefs.edit().putBoolean(KEY_LOG_ANSWERED_CALLS, value).apply()
@@ -186,12 +206,19 @@ class PreferenceHelper(context: Context) {
         prefs.edit().putLong("last_sms_$phoneNumber", time).apply()
     }
 
+    fun resetToDefaults() {
+        prefs.edit().clear().commit()
+        isAssistantEnabled = true
+    }
+
     companion object {
         private const val KEY_ASSISTANT_ENABLED = "key_assistant_enabled"
         private const val KEY_OWNER_NAME = "key_owner_name"
         private const val KEY_BRUTAL_DARK_MODE = "key_brutal_dark_mode"
         private const val KEY_AUTO_REPLY_ENABLED = "key_auto_reply_enabled"
         private const val KEY_AUTO_REPLY_CONTACTS_ONLY = "key_auto_reply_contacts_only"
+        private const val KEY_AUTO_REPLY_AUTHORIZED_ONLY = "key_auto_reply_authorized_only"
+        private const val KEY_SKIP_COMPANY_CALLS = "key_skip_company_calls"
         private const val KEY_SCHEDULE_ENABLED = "key_schedule_enabled"
         private const val KEY_SCHEDULE_START_HOUR = "key_schedule_start_hour"
         private const val KEY_SCHEDULE_END_HOUR = "key_schedule_end_hour"
@@ -216,6 +243,9 @@ class PreferenceHelper(context: Context) {
         private const val KEY_AUTO_SWITCH_NORMAL_PRIORITY = "key_auto_switch_normal_priority"
         private const val KEY_JARVIS_ALWAYS_LISTENING = "key_jarvis_always_listening"
         private const val KEY_JARVIS_PROACTIVE_VOICE = "key_jarvis_proactive_voice"
+        private const val KEY_VOICE_NORMAL_MODE_ONLY = "key_voice_normal_mode_only"
+        private const val KEY_VIP_VOICE_SILENT_VIBRATE = "key_vip_voice_silent_vibrate"
+        private const val KEY_VIP_VOICE_ONLY_NO_ALARM = "key_vip_voice_only_no_alarm"
         private const val KEY_LOG_ANSWERED_CALLS = "key_log_answered_calls"
         private const val KEY_PENDING_INCOMING = "key_pending_incoming"
         private const val KEY_PENDING_OUTGOING = "key_pending_outgoing"

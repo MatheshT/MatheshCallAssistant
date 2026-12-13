@@ -27,12 +27,13 @@ class SmsReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isNullOrEmpty()) return
 
-        val senderNumber = messages[0].displayOriginatingAddress ?: return
-        val fullMessage = messages.joinToString("") { it.displayMessageBody ?: "" }
+        val rawSender = messages[0].displayOriginatingAddress ?: return
+        val senderNumber = rawSender.trim().take(32)
+        val fullMessage = messages.joinToString("") { it.displayMessageBody ?: "" }.take(1500)
 
-        if (fullMessage.isBlank()) return
+        if (senderNumber.isBlank() || fullMessage.isBlank()) return
 
-        Log.d(TAG, "Incoming SMS from $senderNumber: $fullMessage")
+        Log.d(TAG, "Incoming SMS received for inspection")
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -46,6 +47,7 @@ class SmsReceiver : BroadcastReceiver() {
 
     private suspend fun handleIncomingSms(context: Context, senderNumber: String, fullMessage: String) {
         val prefs = PreferenceHelper(context)
+        if (!prefs.isAssistantEnabled) return
         val db = CallAssistantApp.instance.database
         val now = System.currentTimeMillis()
         val contactName = ContactHelper.getContactName(context, senderNumber)
@@ -85,24 +87,31 @@ class SmsReceiver : BroadcastReceiver() {
                 )
 
                 val moneyPriorityMatch = PriorityMatcher.findMoneyMatch(txn, priorities)
-                val shouldRingForMoney = loudScheduleOk && (
+                val isVipMoney = moneyPriorityMatch != null && moneyPriorityMatch.loudAlertEnabled
+                val shouldSpeakMoney = prefs.moneyVoiceReadoutEnabled ||
+                    (isVipMoney && loudScheduleOk && prefs.loudOnPriorityMoney)
+                var vipVoiceSuppressedAlarm = false
+                if (shouldSpeakMoney) {
+                    val decision = MoneyVoiceAnnouncer.speak(
+                        context = context,
+                        ownerName = prefs.ownerName,
+                        formattedAmount = moneyResult.formattedAmount,
+                        senderSource = moneyResult.senderSource,
+                        isVip = isVipMoney,
+                        vipMemberEnabled = moneyPriorityMatch?.loudAlertEnabled ?: false
+                    )
+                    vipVoiceSuppressedAlarm = isVipMoney && decision.shouldSpeak && decision.suppressAlarmRingtone
+                }
+
+                val shouldRingForMoney = loudScheduleOk && !vipVoiceSuppressedAlarm && (
                     prefs.loudOnAllMoney ||
-                        (prefs.loudOnPriorityMoney && moneyPriorityMatch != null && moneyPriorityMatch.loudAlertEnabled)
+                        (prefs.loudOnPriorityMoney && isVipMoney)
                     )
                 if (shouldRingForMoney) {
                     LoudAlertService.trigger(
                         context = context,
                         title = "MONEY RECEIVED: ${moneyResult.formattedAmount}",
                         subtitle = "From ${moneyResult.senderSource} (${moneyResult.paymentMethod})"
-                    )
-                }
-
-                if (prefs.moneyVoiceReadoutEnabled) {
-                    MoneyVoiceAnnouncer.speak(
-                        context = context,
-                        ownerName = prefs.ownerName,
-                        formattedAmount = moneyResult.formattedAmount,
-                        senderSource = moneyResult.senderSource
                     )
                 }
                 return
@@ -186,11 +195,19 @@ class SmsReceiver : BroadcastReceiver() {
         }
 
         if (isTopPriority && priorityMatch!!.loudAlertEnabled && loudScheduleOk && prefs.loudOnPrioritySms) {
-            LoudAlertService.trigger(
+            val smsVoiceDecision = MoneyVoiceAnnouncer.announceWithPolicy(
                 context = context,
-                title = "VIP MESSAGE: $displayName",
-                subtitle = fullMessage.take(80)
+                message = "Priority message from $displayName.",
+                isVip = true,
+                vipMemberEnabled = priorityMatch.loudAlertEnabled
             )
+            if (!smsVoiceDecision.suppressAlarmRingtone) {
+                LoudAlertService.trigger(
+                    context = context,
+                    title = "VIP MESSAGE: $displayName",
+                    subtitle = fullMessage.take(80)
+                )
+            }
         }
 
         NotificationHelper.showCallerReplyNotification(
