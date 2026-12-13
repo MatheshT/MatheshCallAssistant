@@ -2,10 +2,11 @@ package com.mathesh.callassistant.util
 
 import android.app.NotificationManager
 import android.content.Context
+import android.media.AudioManager
 import android.speech.tts.TextToSpeech
 import com.mathesh.callassistant.detector.VoiceDecision
 import com.mathesh.callassistant.detector.VoicePolicyEvaluator
-import java.util.Locale
+import kotlin.math.roundToInt
 
 class JarvisVoiceHelper(context: Context) {
 
@@ -17,7 +18,7 @@ class JarvisVoiceHelper(context: Context) {
     init {
         tts = TextToSpeech(appCtx) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("en", "IN")
+                tts?.let { VoiceModulationHelper.applySettings(it, PreferenceHelper(appCtx)) }
                 isReady = true
                 pendingSpeech?.let { queued ->
                     if (evaluateVoiceAllowed().shouldSpeak) {
@@ -56,7 +57,24 @@ class JarvisVoiceHelper(context: Context) {
     }
 
     private fun speakNow(text: String) {
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_${System.currentTimeMillis()}")
+        val prefs = PreferenceHelper(appCtx)
+        try {
+            val audio = appCtx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val targetVol = ((prefs.voiceVolumePercent.coerceIn(10, 100) / 100f) * maxVol)
+                .roundToInt()
+                .coerceIn(1, maxVol)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+        } catch (_: Exception) {}
+
+        tts?.let {
+            VoiceModulationHelper.applySettings(it, prefs)
+            it.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_${System.currentTimeMillis()}")
+        }
+    }
+
+    fun getAvailableVoices(): List<Pair<String, String>> {
+        return if (isReady) VoiceModulationHelper.getAvailableEnglishVoices(tts) else emptyList()
     }
 
     fun stop() {

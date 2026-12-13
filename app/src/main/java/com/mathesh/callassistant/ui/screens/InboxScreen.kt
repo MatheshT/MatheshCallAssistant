@@ -7,14 +7,17 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.SpamRuleEntity
+import com.mathesh.callassistant.detector.InboxFilter
+import com.mathesh.callassistant.detector.InboxFilterHelper
 import com.mathesh.callassistant.detector.PhoneNumberUtils
 import com.mathesh.callassistant.ui.components.BrutalBadge
 import com.mathesh.callassistant.ui.components.BrutalCard
@@ -45,25 +50,14 @@ fun InboxScreen(callLogs: List<CallLogEntity>, context: Context) {
     val palette = LocalBrutalPalette.current
     val coroutineScope = rememberCoroutineScope()
     var searchQuery by remember { mutableStateOf("") }
-    var filterMode by remember { mutableStateOf("ALL") } // ALL, URGENT, REPLIES
+    var selectedFilter by remember { mutableStateOf(InboxFilter.ALL) }
 
-    val filtered = remember(callLogs, searchQuery, filterMode) {
-        callLogs.filter { log ->
-            val matchesFilter = when (filterMode) {
-                "URGENT" -> log.isUrgent
-                "REPLIES" -> !log.callerReplyMessage.isNullOrBlank()
-                else -> true
-            }
-            val matchesQuery = searchQuery.isBlank() ||
-                log.phoneNumber.contains(searchQuery, ignoreCase = true) ||
-                (log.contactName?.contains(searchQuery, ignoreCase = true) == true) ||
-                (log.callerReplyMessage?.contains(searchQuery, ignoreCase = true) == true)
-            matchesFilter && matchesQuery
-        }
+    val filtered = remember(callLogs, searchQuery, selectedFilter) {
+        InboxFilterHelper.filter(callLogs, selectedFilter, searchQuery)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Search + Filter Strip
+        // Search + Separate Call & Message Filter Strip
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
             OutlinedTextField(
                 value = searchQuery,
@@ -74,19 +68,32 @@ fun InboxScreen(callLogs: List<CallLogEntity>, context: Context) {
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("ALL" to "ALL (${callLogs.size})", "URGENT" to "URGENT", "REPLIES" to "REPLIES").forEach { (key, label) ->
-                    val selected = filterMode == key
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                InboxFilter.entries.forEach { filter ->
+                    val selected = selectedFilter == filter
+                    val count = remember(callLogs, filter) { InboxFilterHelper.countFor(callLogs, filter) }
+                    val chipColor = when {
+                        !selected -> palette.surface
+                        filter == InboxFilter.CALLS_RECEIVED -> BrutalCyan
+                        filter == InboxFilter.CALLS_SENT -> BrutalViolet
+                        filter == InboxFilter.MESSAGES_RECEIVED -> BrutalLime
+                        filter == InboxFilter.MESSAGES_SENT -> BrutalOrange
+                        filter == InboxFilter.URGENT -> BrutalRed
+                        else -> BrutalYellow
+                    }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
-                            .background(if (selected) BrutalYellow else palette.surface)
+                            .background(chipColor)
                             .border(2.dp, palette.border, RoundedCornerShape(4.dp))
-                            .clickable { filterMode = key }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .clickable { selectedFilter = filter }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = label,
+                            text = "${filter.label} ($count)",
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
                             fontSize = 10.sp,
@@ -110,21 +117,32 @@ fun InboxScreen(callLogs: List<CallLogEntity>, context: Context) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
-                            Icons.Default.Call,
+                            when (selectedFilter) {
+                                InboxFilter.MESSAGES_RECEIVED -> Icons.Default.Sms
+                                InboxFilter.MESSAGES_SENT -> Icons.AutoMirrored.Filled.Send
+                                InboxFilter.CALLS_SENT -> Icons.AutoMirrored.Filled.CallMade
+                                else -> Icons.Default.Call
+                            },
                             contentDescription = null,
                             tint = palette.textPrimary,
                             modifier = Modifier.size(40.dp)
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            "INBOX EMPTY",
+                            if (callLogs.isEmpty()) "INBOX EMPTY" else "NO ${selectedFilter.label} ITEMS",
                             fontWeight = FontWeight.Black,
                             fontFamily = FontFamily.Monospace,
                             color = palette.textPrimary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "Missed calls, auto-SMS dispatches, and caller replies will show up here.",
+                            when (selectedFilter) {
+                                InboxFilter.CALLS_RECEIVED -> "Incoming, answered, and missed calls will appear here."
+                                InboxFilter.CALLS_SENT -> "Outgoing dialed calls will appear here."
+                                InboxFilter.MESSAGES_RECEIVED -> "SMS messages & replies received from callers will appear here."
+                                InboxFilter.MESSAGES_SENT -> "Auto-reply SMS and outgoing Jarvis messages will appear here."
+                                else -> "Missed calls, auto-SMS dispatches, and caller replies will show up here."
+                            },
                             color = palette.textSecondary,
                             fontSize = 12.sp,
                             textAlign = TextAlign.Center
@@ -209,6 +227,7 @@ private fun CallLogCard(
                         Icon(
                             when (log.callType) {
                                 "SMS" -> Icons.Default.Sms
+                                "SMS_OUTGOING" -> Icons.AutoMirrored.Filled.Send
                                 "OUTGOING" -> Icons.AutoMirrored.Filled.CallMade
                                 "INCOMING" -> Icons.AutoMirrored.Filled.CallReceived
                                 else -> Icons.AutoMirrored.Filled.PhoneMissed
@@ -229,6 +248,16 @@ private fun CallLogCard(
                         if (log.contactName != null) {
                             Text(text = log.phoneNumber, color = palette.textSecondary, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                         }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        val dirBadge = when {
+                            log.callType == "SMS_OUTGOING" -> "MSG SENT" to BrutalOrange
+                            log.callType == "SMS" -> "MSG RECEIVED" to BrutalLime
+                            log.callType == "OUTGOING" -> "CALL SENT" to BrutalViolet
+                            log.callType == "INCOMING" -> "CALL RECEIVED" to BrutalCyan
+                            log.callType == "REJECTED" -> "CALL DECLINED" to BrutalRed
+                            else -> "MISSED CALL" to BrutalYellow
+                        }
+                        BrutalBadge(text = dirBadge.first, backgroundColor = dirBadge.second)
                     }
                 }
                 Column(horizontalAlignment = Alignment.End) {

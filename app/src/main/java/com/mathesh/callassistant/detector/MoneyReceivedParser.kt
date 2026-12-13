@@ -24,7 +24,12 @@ object MoneyReceivedParser {
     )
 
     private val AMOUNT_REGEX = Regex(
-        "(?:₹|Rs\\.?|INR|USD|\\$)\\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\\.[0-9]{1,2})?|[0-9]+(?:\\.[0-9]{1,2})?)",
+        "(?:₹|Rs\\.?|INR|USD|\\$)\\s*([0-9]+(?:,[0-9]+)*(?:\\.[0-9]{1,2})?)",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val TRAILING_AMOUNT_REGEX = Regex(
+        "\\b([0-9]+(?:,[0-9]+)*(?:\\.[0-9]{1,2})?)\\s*(?:₹|Rs\\.?|INR|USD|\\$)",
         RegexOption.IGNORE_CASE
     )
 
@@ -46,7 +51,7 @@ object MoneyReceivedParser {
     )
 
     private val BALANCE_REGEX = Regex(
-        "(?:Avl\\.?\\s*Bal(?:ance)?|Available\\s*Bal(?:ance)?|Total\\s*Bal|Bal(?:ance)?)[:\\s-]*(?:is\\s*)?(?:₹|Rs\\.?|INR|USD|\\$)?\\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\\.[0-9]{1,2})?|[0-9]+(?:\\.[0-9]{1,2})?)",
+        "(?:Avl\\.?\\s*Bal(?:ance)?|Available\\s*Bal(?:ance)?|Total\\s*Bal|Bal(?:ance)?)[:\\s-]*(?:is\\s*)?(?:₹|Rs\\.?|INR|USD|\\$)?\\s*([0-9]+(?:,[0-9]+)*(?:\\.[0-9]{1,2})?)",
         RegexOption.IGNORE_CASE
     )
 
@@ -124,6 +129,7 @@ object MoneyReceivedParser {
         }
 
         val amountMatch = AMOUNT_REGEX.find(safeBody)
+            ?: TRAILING_AMOUNT_REGEX.find(safeBody)
             ?: return MoneyTransactionResult(isMoneyReceived = false, rawMessage = safeBody)
 
         val numericText = amountMatch.groupValues[1].replace(",", "")

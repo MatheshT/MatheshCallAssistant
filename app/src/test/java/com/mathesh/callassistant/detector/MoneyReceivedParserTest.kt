@@ -73,4 +73,36 @@ class MoneyReceivedParserTest {
         assertEquals("rahul@okhdfcbank", details.upiId)
         assertEquals("UPI INCOME", details.category)
     }
+
+    @Test
+    fun `parses large amounts with and without commas accurately`() {
+        val noComma10k = MoneyReceivedParser.parse(
+            sender = "JD-SBIINB",
+            body = "Your A/c XX1234 is credited by Rs.10000 from ARUN via IMPS."
+        )
+        assertTrue(noComma10k.isMoneyReceived)
+        assertEquals(10000.0, noComma10k.amount, 0.01)
+        assertEquals("₹10,000", noComma10k.formattedAmount)
+
+        val comma10k = MoneyReceivedParser.parse(
+            sender = "AD-HDFCBK",
+            body = "INR 10,000.00 credited to your A/c XX9988 via NEFT from ACME."
+        )
+        assertTrue(comma10k.isMoneyReceived)
+        assertEquals(10000.0, comma10k.amount, 0.01)
+
+        val lakhNoComma = MoneyReceivedParser.parse(
+            sender = "VM-ICICIB",
+            body = "Received Rs 150000.50 from CLIENT via RTGS."
+        )
+        assertTrue(lakhNoComma.isMoneyReceived)
+        assertEquals(150000.50, lakhNoComma.amount, 0.01)
+
+        val trailingInr = MoneyReceivedParser.parse(
+            sender = "AD-AXISBK",
+            body = "Credited 25000 INR to your A/c XX1122 from SURESH."
+        )
+        assertTrue(trailingInr.isMoneyReceived)
+        assertEquals(25000.0, trailingInr.amount, 0.01)
+    }
 }
