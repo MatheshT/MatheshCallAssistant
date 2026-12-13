@@ -66,4 +66,36 @@ class CallDirectionClassifierTest {
         assertEquals(CallDirectionClassifier.TYPE_OUTGOING, outgoing)
         assertEquals(CallDirectionClassifier.TYPE_MISSED, missed)
     }
+
+    @Test
+    fun `never classifies answered or non-zero duration calls as missed`() {
+        val answeredOverridingStaleSystemType = CallDirectionClassifier.classify(
+            wasIncoming = true,
+            wasOutgoing = false,
+            wasAnswered = true,
+            systemCallType = 3,
+            durationSeconds = 0L
+        )
+        assertEquals(CallDirectionClassifier.TYPE_INCOMING, answeredOverridingStaleSystemType)
+        assertFalse(CallDirectionClassifier.isMissedOrRejected(answeredOverridingStaleSystemType))
+
+        val positiveDuration = CallDirectionClassifier.classify(
+            wasIncoming = true,
+            wasOutgoing = false,
+            wasAnswered = false,
+            systemCallType = 3,
+            durationSeconds = 12L
+        )
+        assertEquals(CallDirectionClassifier.TYPE_INCOMING, positiveDuration)
+        assertFalse(CallDirectionClassifier.isMissedOrRejected(positiveDuration))
+
+        val answeredExternally = CallDirectionClassifier.classify(
+            wasIncoming = true,
+            wasOutgoing = false,
+            wasAnswered = false,
+            systemCallType = 7,
+            durationSeconds = 0L
+        )
+        assertEquals(CallDirectionClassifier.TYPE_INCOMING, answeredExternally)
+    }
 }

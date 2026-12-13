@@ -12,9 +12,10 @@ import android.os.Looper
 import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.mathesh.callassistant.detector.PhoneNumberUtils
+import com.mathesh.callassistant.detector.SpokenTextFormatter
 import com.mathesh.callassistant.detector.VoiceDecision
 import com.mathesh.callassistant.detector.VoicePolicyEvaluator
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
@@ -47,17 +48,36 @@ object MoneyVoiceAnnouncer {
         formattedAmount: String,
         senderSource: String,
         isVip: Boolean = false,
-        vipMemberEnabled: Boolean = true
+        vipMemberEnabled: Boolean = true,
+        amount: Double? = null,
+        currency: String = "INR"
     ): VoiceDecision {
-        val spokenAmount = formattedAmount.replace("₹", "rupees ")
+        val numericAmt = amount ?: extractNumericAmount(formattedAmount)
+        val spokenAmount = if (numericAmt != null && numericAmt > 0.0) {
+            SpokenTextFormatter.formatMoneyForSpeech(numericAmt, currency)
+        } else {
+            formattedAmount.replace("₹", "rupees ")
+        }
+        val spokenSender = if (!PhoneNumberUtils.isAlphanumericSender(senderSource) &&
+            PhoneNumberUtils.digitsOnly(senderSource).length >= 6
+        ) {
+            SpokenTextFormatter.formatPhoneNumberForSpeech(senderSource)
+        } else {
+            senderSource
+        }
         val prefix = if (isVip) "Priority credit. " else ""
-        val text = "$prefix$ownerName, you have received $spokenAmount from $senderSource."
+        val text = "$prefix$ownerName, you have received $spokenAmount from $spokenSender."
         return announceWithPolicy(
             context = context,
             message = text,
             isVip = isVip,
             vipMemberEnabled = vipMemberEnabled
         )
+    }
+
+    private fun extractNumericAmount(formatted: String): Double? {
+        val cleaned = formatted.replace(",", "").replace(Regex("[^0-9.]"), "")
+        return cleaned.toDoubleOrNull()
     }
 
     fun speakPlain(
@@ -90,6 +110,7 @@ object MoneyVoiceAnnouncer {
             context = context,
             message = message,
             useAlarmStream = decision.useAlarmStream,
+            isVip = isVip,
             onComplete = onComplete
         )
         return decision
@@ -99,6 +120,7 @@ object MoneyVoiceAnnouncer {
         context: Context,
         message: String,
         useAlarmStream: Boolean,
+        isVip: Boolean,
         onComplete: (() -> Unit)?
     ) {
         val appCtx = context.applicationContext
@@ -122,12 +144,14 @@ object MoneyVoiceAnnouncer {
                 .build()
         } else {
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         }
 
-        var originalAlarmVolume = -1
+        val controlledStream = if (useAlarmStream) AudioManager.STREAM_ALARM else AudioManager.STREAM_MUSIC
+        var originalVolume = -1
+
         if (useAlarmStream) {
             try {
                 if (nm.isNotificationPolicyAccessGranted &&
@@ -136,17 +160,21 @@ object MoneyVoiceAnnouncer {
                     nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS)
                 }
             } catch (_: Exception) {}
+        }
 
-            try {
-                val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-                originalAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
-                val targetVol = ((prefs.loudAlertVolumePercent.coerceIn(20, 100) / 100f) * maxVol)
-                    .roundToInt()
-                    .coerceIn(1, maxVol)
-                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, targetVol, 0)
-            } catch (_: Exception) {
-                originalAlarmVolume = -1
-            }
+        val desiredPct = if (isVip && useAlarmStream) {
+            maxOf(prefs.voiceVolumePercent, prefs.loudAlertVolumePercent).coerceIn(20, 100)
+        } else {
+            prefs.voiceVolumePercent.coerceIn(10, 100)
+        }
+
+        try {
+            val maxVol = audioManager.getStreamMaxVolume(controlledStream)
+            originalVolume = audioManager.getStreamVolume(controlledStream)
+            val targetVol = ((desiredPct / 100f) * maxVol).roundToInt().coerceIn(1, maxVol)
+            audioManager.setStreamVolume(controlledStream, targetVol, 0)
+        } catch (_: Exception) {
+            originalVolume = -1
         }
 
         var focusRequest: AudioFocusRequest? = null
@@ -172,9 +200,9 @@ object MoneyVoiceAnnouncer {
                     focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
                 }
             } catch (_: Exception) {}
-            if (originalAlarmVolume >= 0) {
+            if (originalVolume >= 0) {
                 try {
-                    audioManager.setStreamVolume(AudioManager.STREAM_ALARM, originalAlarmVolume, 0)
+                    audioManager.setStreamVolume(controlledStream, originalVolume, 0)
                 } catch (_: Exception) {}
             }
             try {
@@ -196,7 +224,7 @@ object MoneyVoiceAnnouncer {
             val engine = ttsRef
             if (status == TextToSpeech.SUCCESS && engine != null) {
                 try {
-                    engine.language = Locale("en", "IN")
+                    VoiceModulationHelper.applySettings(engine, prefs)
                     engine.setAudioAttributes(speechAttrs)
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(id: String?) {}
@@ -214,9 +242,7 @@ object MoneyVoiceAnnouncer {
                         }
                     })
                     val params = Bundle().apply {
-                        if (useAlarmStream) {
-                            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM)
-                        }
+                        putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, controlledStream)
                     }
                     engine.speak(message, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
                 } catch (_: Exception) {

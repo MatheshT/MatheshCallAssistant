@@ -98,7 +98,9 @@ class SmsReceiver : BroadcastReceiver() {
                         formattedAmount = moneyResult.formattedAmount,
                         senderSource = moneyResult.senderSource,
                         isVip = isVipMoney,
-                        vipMemberEnabled = moneyPriorityMatch?.loudAlertEnabled ?: false
+                        vipMemberEnabled = moneyPriorityMatch?.loudAlertEnabled ?: false,
+                        amount = moneyResult.amount,
+                        currency = moneyResult.currency
                     )
                     vipVoiceSuppressedAlarm = isVipMoney && decision.shouldSpeak && decision.suppressAlarmRingtone
                 }
@@ -195,9 +197,14 @@ class SmsReceiver : BroadcastReceiver() {
         }
 
         if (isTopPriority && priorityMatch!!.loudAlertEnabled && loudScheduleOk && prefs.loudOnPrioritySms) {
+            val spokenSender = if (contactName.isNullOrBlank() && priorityMatch.displayName.all { it.isDigit() || it == '+' }) {
+                SpokenTextFormatter.formatPhoneNumberForSpeech(senderNumber)
+            } else {
+                displayName
+            }
             val smsVoiceDecision = MoneyVoiceAnnouncer.announceWithPolicy(
                 context = context,
-                message = "Priority message from $displayName.",
+                message = "Priority message from $spokenSender.",
                 isVip = true,
                 vipMemberEnabled = priorityMatch.loudAlertEnabled
             )

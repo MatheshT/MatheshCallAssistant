@@ -9,6 +9,12 @@ interface MoneyTransactionDao {
     @Query("SELECT * FROM money_transactions ORDER BY timestamp DESC")
     fun getAllTransactions(): Flow<List<MoneyTransactionEntity>>
 
+    @Query("SELECT * FROM money_transactions")
+    suspend fun getAllTransactionsSync(): List<MoneyTransactionEntity>
+
+    @Update
+    suspend fun update(transaction: MoneyTransactionEntity)
+
     @Query("SELECT COALESCE(SUM(amount), 0.0) FROM money_transactions WHERE currency = 'INR'")
     fun getTotalInrReceived(): Flow<Double>
 

@@ -146,6 +146,26 @@ class PreferenceHelper(context: Context) {
         get() = prefs.getBoolean(KEY_VIP_VOICE_ONLY_NO_ALARM, true)
         set(value) = prefs.edit().putBoolean(KEY_VIP_VOICE_ONLY_NO_ALARM, value).apply()
 
+    var voiceVolumePercent: Int
+        get() = prefs.getInt(KEY_VOICE_VOLUME_PCT, 90)
+        set(value) = prefs.edit().putInt(KEY_VOICE_VOLUME_PCT, value.coerceIn(10, 100)).apply()
+
+    var voicePitch: Float
+        get() = prefs.getFloat(KEY_VOICE_PITCH, 1.0f)
+        set(value) = prefs.edit().putFloat(KEY_VOICE_PITCH, value.coerceIn(0.55f, 1.65f)).apply()
+
+    var voiceSpeechRate: Float
+        get() = prefs.getFloat(KEY_VOICE_SPEECH_RATE, 1.0f)
+        set(value) = prefs.edit().putFloat(KEY_VOICE_SPEECH_RATE, value.coerceIn(0.6f, 1.6f)).apply()
+
+    var voiceProfile: String
+        get() = prefs.getString(KEY_VOICE_PROFILE, "AUTO") ?: "AUTO"
+        set(value) = prefs.edit().putString(KEY_VOICE_PROFILE, value).apply()
+
+    var voiceEngineName: String
+        get() = prefs.getString(KEY_VOICE_ENGINE_NAME, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_VOICE_ENGINE_NAME, value).apply()
+
     var logAnsweredCalls: Boolean
         get() = prefs.getBoolean(KEY_LOG_ANSWERED_CALLS, true)
         set(value) = prefs.edit().putBoolean(KEY_LOG_ANSWERED_CALLS, value).apply()
@@ -246,6 +266,11 @@ class PreferenceHelper(context: Context) {
         private const val KEY_VOICE_NORMAL_MODE_ONLY = "key_voice_normal_mode_only"
         private const val KEY_VIP_VOICE_SILENT_VIBRATE = "key_vip_voice_silent_vibrate"
         private const val KEY_VIP_VOICE_ONLY_NO_ALARM = "key_vip_voice_only_no_alarm"
+        private const val KEY_VOICE_VOLUME_PCT = "key_voice_volume_pct"
+        private const val KEY_VOICE_PITCH = "key_voice_pitch"
+        private const val KEY_VOICE_SPEECH_RATE = "key_voice_speech_rate"
+        private const val KEY_VOICE_PROFILE = "key_voice_profile"
+        private const val KEY_VOICE_ENGINE_NAME = "key_voice_engine_name"
         private const val KEY_LOG_ANSWERED_CALLS = "key_log_answered_calls"
         private const val KEY_PENDING_INCOMING = "key_pending_incoming"
         private const val KEY_PENDING_OUTGOING = "key_pending_outgoing"

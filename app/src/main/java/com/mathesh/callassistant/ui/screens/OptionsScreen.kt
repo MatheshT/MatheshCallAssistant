@@ -41,8 +41,12 @@ import com.mathesh.callassistant.ui.components.BrutalCard
 import com.mathesh.callassistant.ui.components.BrutalCompactButton
 import com.mathesh.callassistant.ui.components.BrutalSectionHeader
 import com.mathesh.callassistant.ui.theme.*
+import com.mathesh.callassistant.util.JarvisVoiceHelper
+import com.mathesh.callassistant.util.MoneyVoiceAnnouncer
 import com.mathesh.callassistant.util.PhoneController
 import com.mathesh.callassistant.util.PreferenceHelper
+import com.mathesh.callassistant.util.VoiceModulationHelper
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -644,6 +648,204 @@ fun OptionsScreen(
                             containerColor = BrutalCyan
                         )
                     }
+                }
+            }
+        }
+
+        // 3c. Voice Sound Controller & Modulation Studio
+        item {
+            var voiceVol by remember { mutableIntStateOf(prefs.voiceVolumePercent) }
+            var voicePitch by remember { mutableFloatStateOf(prefs.voicePitch) }
+            var voiceRate by remember { mutableFloatStateOf(prefs.voiceSpeechRate) }
+            var voiceProfile by remember { mutableStateOf(prefs.voiceProfile) }
+            var voiceEngineName by remember { mutableStateOf(prefs.voiceEngineName) }
+            val probeHelper = remember { JarvisVoiceHelper(context) }
+            DisposableEffect(Unit) {
+                onDispose { probeHelper.shutdown() }
+            }
+            var installedVoices by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+
+            BrutalCard(backgroundColor = palette.surface) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    BrutalSectionHeader("Voice Sound & Modulation", BrutalYellow, Icons.AutoMirrored.Filled.VolumeUp)
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Voice Volume %
+                    Text(
+                        text = "VOICE SOUND VOLUME: $voiceVol%",
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = palette.textPrimary
+                    )
+                    Slider(
+                        value = voiceVol.toFloat(),
+                        onValueChange = {
+                            voiceVol = it.roundToInt()
+                            prefs.voiceVolumePercent = voiceVol
+                        },
+                        valueRange = 10f..100f
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(25, 50, 75, 90, 100).forEach { pct ->
+                            BrutalCompactButton(
+                                text = "$pct%",
+                                onClick = {
+                                    voiceVol = pct
+                                    prefs.voiceVolumePercent = pct
+                                },
+                                containerColor = if (voiceVol == pct) BrutalLime else palette.surfaceAlt,
+                                contentColor = if (voiceVol == pct) Color(0xFF111111) else palette.textPrimary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "VOICE MODULATION PRESETS",
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        VoiceModulationHelper.PRESETS.forEach { preset ->
+                            val selected = kotlin.math.abs(voicePitch - preset.pitch) < 0.05f &&
+                                kotlin.math.abs(voiceRate - preset.rate) < 0.05f
+                            BrutalCompactButton(
+                                text = preset.label,
+                                onClick = {
+                                    voicePitch = preset.pitch
+                                    voiceRate = preset.rate
+                                    prefs.voicePitch = preset.pitch
+                                    prefs.voiceSpeechRate = preset.rate
+                                },
+                                containerColor = if (selected) BrutalCyan else palette.surfaceAlt,
+                                contentColor = if (selected) Color(0xFF111111) else palette.textPrimary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "PITCH MODULATION: ${String.format("%.2fx", voicePitch)}",
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = palette.textPrimary
+                    )
+                    Slider(
+                        value = voicePitch,
+                        onValueChange = {
+                            voicePitch = (it * 20f).roundToInt() / 20f
+                            prefs.voicePitch = voicePitch
+                        },
+                        valueRange = 0.55f..1.60f
+                    )
+
+                    Text(
+                        text = "SPEECH SPEED: ${String.format("%.2fx", voiceRate)}",
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = palette.textPrimary
+                    )
+                    Slider(
+                        value = voiceRate,
+                        onValueChange = {
+                            voiceRate = (it * 20f).roundToInt() / 20f
+                            prefs.voiceSpeechRate = voiceRate
+                        },
+                        valueRange = 0.60f..1.55f
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "VOICE ACCENT & CHARACTER",
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        VoiceModulationHelper.ACCENT_PROFILES.forEach { (id, label) ->
+                            val selected = voiceProfile == id && voiceEngineName.isBlank()
+                            BrutalCompactButton(
+                                text = label,
+                                onClick = {
+                                    voiceProfile = id
+                                    voiceEngineName = ""
+                                    prefs.voiceProfile = id
+                                    prefs.voiceEngineName = ""
+                                },
+                                containerColor = if (selected) BrutalYellow else palette.surfaceAlt,
+                                contentColor = if (selected) Color(0xFF111111) else palette.textPrimary
+                            )
+                        }
+                        BrutalCompactButton(
+                            text = if (installedVoices.isEmpty()) "Load Phone Voices" else "Refresh (${installedVoices.size})",
+                            onClick = {
+                                installedVoices = probeHelper.getAvailableVoices()
+                                if (installedVoices.isEmpty()) {
+                                    Toast.makeText(context, "TTS warming up, tap again", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            containerColor = BrutalOrange
+                        )
+                    }
+
+                    if (installedVoices.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            installedVoices.forEach { (rawName, label) ->
+                                val selected = voiceEngineName == rawName
+                                BrutalCompactButton(
+                                    text = label,
+                                    onClick = {
+                                        voiceEngineName = rawName
+                                        prefs.voiceEngineName = rawName
+                                    },
+                                    containerColor = if (selected) BrutalLime else palette.surfaceAlt,
+                                    contentColor = if (selected) Color(0xFF111111) else palette.textPrimary
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    BrutalButton(
+                        text = "Test Voice, Phone Number & Money",
+                        onClick = {
+                            val numSample = com.mathesh.callassistant.detector.SpokenTextFormatter
+                                .formatPhoneNumberForSpeech("2245678910")
+                            val moneySample = com.mathesh.callassistant.detector.SpokenTextFormatter
+                                .formatMoneyForSpeech(1500.50, "INR")
+                            val sample = "Voice check active. Call from $numSample. Received $moneySample."
+                            val decision = MoneyVoiceAnnouncer.announceWithPolicy(
+                                context = context,
+                                message = sample,
+                                isVip = true,
+                                vipMemberEnabled = true
+                            )
+                            Toast.makeText(context, decision.reason, Toast.LENGTH_SHORT).show()
+                        },
+                        containerColor = BrutalLime,
+                        icon = Icons.Default.RecordVoiceOver
+                    )
                 }
             }
         }

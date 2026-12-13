@@ -6,6 +6,7 @@ import com.mathesh.callassistant.detector.MoneyAnalytics
 import com.mathesh.callassistant.detector.MoneyReceivedParser
 import com.mathesh.callassistant.detector.PhoneNumberUtils
 import com.mathesh.callassistant.detector.ReplyTemplateEngine
+import com.mathesh.callassistant.detector.SpokenTextFormatter
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -82,13 +83,14 @@ object JarvisEngine {
             }
         }.trim()
 
+        val spokenTodayMoney = SpokenTextFormatter.formatMoneyForSpeech(stats.todayTotal)
         val spoken = buildString {
             append("Hello $ownerName. ")
             append("You have ${callLogs.size} missed calls, with $urgentCount marked urgent and $replyCount caller replies. ")
             append("Your spam shield has blocked ${spamLogs.size} threats. ")
-            append("Today you received ${todayMoney.replace("₹", "rupees ")}.")
+            append("Today you received $spokenTodayMoney.")
             if (latestUrgent != null) {
-                val who = latestUrgent.contactName ?: latestUrgent.phoneNumber
+                val who = latestUrgent.contactName ?: SpokenTextFormatter.formatPhoneNumberForSpeech(latestUrgent.phoneNumber)
                 append(" Priority alert from $who.")
             }
         }
@@ -478,7 +480,12 @@ object JarvisEngine {
             val sum = fromSender.sumOf { it.amount }
             val formatted = MoneyReceivedParser.formatAmount(sum)
             val msg = "Received $formatted across ${fromSender.size} transaction(s) from ${senderMatch.senderSource}."
-            return JarvisResponse(msg, msg.replace("₹", "rupees "), "MONEY")
+            val spokenSum = SpokenTextFormatter.formatMoneyForSpeech(sum)
+            return JarvisResponse(
+                msg,
+                "Received $spokenSum across ${fromSender.size} transactions from ${senderMatch.senderSource}.",
+                "MONEY"
+            )
         }
 
         val stats = MoneyAnalytics.computeStats(filteredByMethod)
@@ -503,7 +510,7 @@ object JarvisEngine {
 
         return JarvisResponse(
             reply = msg,
-            speechText = "Today you received ${today.replace("₹", "rupees ")}. All-time total is ${all.replace("₹", "rupees ")}.",
+            speechText = "Today you received ${SpokenTextFormatter.formatMoneyForSpeech(stats.todayTotal)}. All-time total is ${SpokenTextFormatter.formatMoneyForSpeech(stats.allTimeTotal)}.",
             badge = "MONEY"
         )
     }
@@ -534,7 +541,7 @@ object JarvisEngine {
         }.trim()
 
         val first = topItems.first()
-        val firstWho = first.contactName ?: first.phoneNumber
+        val firstWho = first.contactName ?: SpokenTextFormatter.formatPhoneNumberForSpeech(first.phoneNumber)
         return JarvisResponse(
             reply = msg,
             speechText = "You have ${targetList.size} ${if (wantUrgent) "urgent " else ""}items. Latest is from $firstWho.",

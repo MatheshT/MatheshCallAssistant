@@ -14,6 +14,7 @@ import com.mathesh.callassistant.detector.PriorityMatcher
 import com.mathesh.callassistant.detector.ReplyTemplateEngine
 import com.mathesh.callassistant.detector.ScheduleHelper
 import com.mathesh.callassistant.detector.SpamCallDetector
+import com.mathesh.callassistant.detector.SpokenTextFormatter
 import com.mathesh.callassistant.service.LoudAlertService
 import com.mathesh.callassistant.util.*
 import kotlinx.coroutines.CoroutineScope
@@ -116,11 +117,17 @@ object CallEventProcessor {
         val prefs = PreferenceHelper(ctx)
         if (phoneNumber.isBlank()) return
 
-        prefs.pendingCallIncoming = true
-        prefs.pendingCallAnswered = false
-        prefs.pendingCallStartTime = System.currentTimeMillis()
+        val sameActiveCall = prefs.pendingCallIncoming &&
+            !prefs.pendingCallNumber.isNullOrBlank() &&
+            PhoneNumberUtils.matches(prefs.pendingCallNumber!!, phoneNumber)
+
+        if (!sameActiveCall) {
+            prefs.pendingCallIncoming = true
+            prefs.pendingCallAnswered = false
+            prefs.pendingCallStartTime = System.currentTimeMillis()
+            prefs.pendingLoudTriggered = false
+        }
         prefs.pendingCallNumber = phoneNumber
-        prefs.pendingLoudTriggered = false
 
         CoroutineScope(Dispatchers.IO).launch {
             checkPriorityRingingAlert(ctx, phoneNumber)
@@ -140,9 +147,14 @@ object CallEventProcessor {
         if (match != null && match.loudAlertEnabled) {
             prefs.pendingLoudTriggered = true
             val who = contactName ?: match.displayName
+            val spokenWho = if (contactName.isNullOrBlank() && match.displayName.all { it.isDigit() || it == '+' || it == ' ' }) {
+                SpokenTextFormatter.formatPhoneNumberForSpeech(phoneNumber)
+            } else {
+                who
+            }
             val voiceDecision = MoneyVoiceAnnouncer.announceWithPolicy(
                 context = context,
-                message = "Priority call from $who.",
+                message = "Priority call from $spokenWho.",
                 isVip = true,
                 vipMemberEnabled = match.loudAlertEnabled
             )
@@ -172,11 +184,12 @@ object CallEventProcessor {
         if (!prefs.isAssistantEnabled) return
 
         val now = System.currentTimeMillis()
-        var systemCall = CallLogLookupHelper.getLatestCallSince(context, startTime - 10_000L)
+        val lookupSince = (startTime - 2_000L).coerceAtLeast(0L)
+        var systemCall = CallLogLookupHelper.getLatestCallSince(context, lookupSince, knownNumber)
         if (systemCall == null) {
             // Samsung devices sometimes take slightly longer than 900ms to flush CallLog
             delay(800L)
-            systemCall = CallLogLookupHelper.getLatestCallSince(context, startTime - 10_000L)
+            systemCall = CallLogLookupHelper.getLatestCallSince(context, lookupSince, knownNumber)
         }
 
         val phoneNumber = knownNumber?.takeIf { it.isNotBlank() }
@@ -204,10 +217,11 @@ object CallEventProcessor {
             wasIncoming = wasIncoming,
             wasOutgoing = wasOutgoing,
             wasAnswered = wasAnswered,
-            systemCallType = systemCall?.type
+            systemCallType = systemCall?.type,
+            durationSeconds = systemCall?.durationSeconds ?: 0L
         )
 
-        // Answered Incoming or Outgoing Call -> count cleanly without sending auto-SMS
+        // Answered Incoming or Outgoing or Blocked Call -> count cleanly without sending auto-SMS
         if (!CallDirectionClassifier.isMissedOrRejected(callType)) {
             if (prefs.logAnsweredCalls || callType == CallDirectionClassifier.TYPE_OUTGOING) {
                 callDao.insert(
@@ -232,9 +246,10 @@ object CallEventProcessor {
             ScheduleHelper.isWithinSchedule(prefs.loudScheduleEnabled, prefs.loudScheduleStartHour, prefs.loudScheduleEndHour)
         ) {
             val who = contactName ?: priorityMatch.displayName
+            val spokenWho = if (contactName.isNullOrBlank()) SpokenTextFormatter.formatPhoneNumberForSpeech(phoneNumber) else who
             val voiceDecision = MoneyVoiceAnnouncer.announceWithPolicy(
                 context = context,
-                message = "Missed priority call from $who.",
+                message = "Missed priority call from $spokenWho.",
                 isVip = true,
                 vipMemberEnabled = priorityMatch.loudAlertEnabled
             )
@@ -315,10 +330,13 @@ object CallEventProcessor {
         }
 
         // 3. Proactive Screen-Off Jarvis Voice Announcement (Normal mode only for non-VIP)
+        val spokenDisplayName = contactName
+            ?: priorityMatch?.displayName
+            ?: SpokenTextFormatter.formatPhoneNumberForSpeech(phoneNumber)
         if (prefs.jarvisProactiveVoiceAlerts && !isTopPriority) {
             MoneyVoiceAnnouncer.announceWithPolicy(
                 context = context,
-                message = "${prefs.ownerName}, you missed a call from $displayName.",
+                message = "${prefs.ownerName}, you missed a call from $spokenDisplayName.",
                 isVip = false
             )
         }
@@ -400,6 +418,12 @@ object CallEventProcessor {
             callerName = contactName ?: priorityMatch?.displayName,
             ownerName = prefs.ownerName
         )
+
+        // Final safety check: send auto-SMS ONLY if the user did NOT answer and call wasn't outgoing
+        if (wasAnswered || wasOutgoing && !wasIncoming || (systemCall?.durationSeconds ?: 0L) > 0L) {
+            Log.d(TAG, "Auto-SMS skipped: call was answered or outgoing.")
+            return
+        }
 
         // 6. Send Auto-SMS via SmsManager (only to verified dialable SMS-safe recipients)
         val safeSmsRecipient = PhoneNumberUtils.sanitizeDialable(phoneNumber)

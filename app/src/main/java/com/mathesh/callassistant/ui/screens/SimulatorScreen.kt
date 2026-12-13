@@ -299,11 +299,13 @@ fun SimulatorScreen(context: Context) {
                                 )
                                 if (prefs.moneyVoiceReadoutEnabled) {
                                     val decision = MoneyVoiceAnnouncer.speak(
-                                        context,
-                                        prefs.ownerName,
-                                        result.formattedAmount,
-                                        result.senderSource,
-                                        isVip = false
+                                        context = context,
+                                        ownerName = prefs.ownerName,
+                                        formattedAmount = result.formattedAmount,
+                                        senderSource = result.senderSource,
+                                        isVip = false,
+                                        amount = result.amount,
+                                        currency = result.currency
                                     )
                                     if (!decision.shouldSpeak) {
                                         Toast.makeText(context, decision.reason, Toast.LENGTH_SHORT).show()

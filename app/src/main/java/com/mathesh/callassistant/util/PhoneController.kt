@@ -17,7 +17,12 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
+import com.mathesh.callassistant.CallAssistantApp
+import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.detector.PhoneNumberUtils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 object PhoneController {
@@ -161,6 +166,21 @@ object PhoneController {
             val smsManager = context.getSystemService(SmsManager::class.java) ?: SmsManager.getDefault()
             val parts = smsManager.divideMessage(message)
             smsManager.sendMultipartTextMessage(number, null, parts, null, null)
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    CallAssistantApp.instance.database.callLogDao().insert(
+                        CallLogEntity(
+                            phoneNumber = number,
+                            contactName = displayName.takeIf { it != number },
+                            timestamp = System.currentTimeMillis(),
+                            callType = "SMS_OUTGOING",
+                            autoReplySent = true,
+                            autoReplyContent = message,
+                            status = "SMS_SENT"
+                        )
+                    )
+                } catch (_: Exception) {}
+            }
             "SMS sent to $displayName ($number): \"$message\""
         } catch (e: Exception) {
             "Failed to send SMS: ${e.message}"
