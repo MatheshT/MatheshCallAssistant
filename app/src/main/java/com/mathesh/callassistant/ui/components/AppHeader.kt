@@ -56,7 +56,7 @@ fun AppHeader(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "${ownerName.uppercase()} POWER HOUSE",
+                        text = "RINGMIND",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = FontFamily.Monospace,

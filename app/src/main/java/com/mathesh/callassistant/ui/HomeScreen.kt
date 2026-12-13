@@ -21,14 +21,21 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
 import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.detector.MoneyReceivedParser
+import com.mathesh.callassistant.ui.components.AppControlBar
 import com.mathesh.callassistant.ui.components.AppHeader
 import com.mathesh.callassistant.ui.components.PermissionBanner
+import com.mathesh.callassistant.ui.components.ResetConfirmationDialog
 import com.mathesh.callassistant.ui.components.StatsRow
 import com.mathesh.callassistant.ui.screens.*
 import com.mathesh.callassistant.ui.theme.*
+import com.mathesh.callassistant.util.AppLifecycleController
 import com.mathesh.callassistant.util.PreferenceHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 @Composable
@@ -44,12 +51,49 @@ fun HomeScreen(
     val context = LocalContext.current
     val palette = LocalBrutalPalette.current
     val prefs = remember { PreferenceHelper(context) }
+    val coroutineScope = rememberCoroutineScope()
 
     var isEnabled by remember { mutableStateOf(prefs.isAssistantEnabled) }
     var ownerName by remember { mutableStateOf(prefs.ownerName) }
     var selectedTab by remember(initialTab) { mutableIntStateOf(if (initialTab >= 6) 0 else initialTab) }
     var showSimulator by remember(initialTab) { mutableStateOf(initialTab == 6) }
     var showScheduler by remember(initialTab) { mutableStateOf(initialTab == 7) }
+    var showResetDialog by remember { mutableStateOf(false) }
+    var resetVersion by remember { mutableIntStateOf(0) }
+
+    fun handleStartApp() {
+        AppLifecycleController.startApp(context)
+        isEnabled = true
+        Toast.makeText(context, "RingMind started", Toast.LENGTH_SHORT).show()
+    }
+
+    fun handleStopApp() {
+        AppLifecycleController.stopApp(context)
+        isEnabled = false
+        Toast.makeText(context, "RingMind stopped", Toast.LENGTH_SHORT).show()
+    }
+
+    fun handleResetApp(wipeDatabase: Boolean) {
+        showResetDialog = false
+        coroutineScope.launch(Dispatchers.IO) {
+            AppLifecycleController.resetApp(context, wipeDatabase = wipeDatabase)
+            withContext(Dispatchers.Main) {
+                isEnabled = prefs.isAssistantEnabled
+                ownerName = prefs.ownerName
+                onBrutalDarkModeChanged(prefs.brutalDarkMode)
+                showSimulator = false
+                showScheduler = false
+                selectedTab = 0
+                resetVersion++
+                val msg = if (wipeDatabase) {
+                    "Full factory reset complete"
+                } else {
+                    "Settings reset to defaults"
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val db = CallAssistantApp.instance.database
     val callLogs by db.callLogDao().getAllLogs().collectAsState(initial = emptyList())
@@ -89,9 +133,8 @@ fun HomeScreen(
                     showSimulator = false
                     showScheduler = !showScheduler
                 },
-                onToggleEnabled = {
-                    isEnabled = it
-                    prefs.isAssistantEnabled = it
+                onToggleEnabled = { enable ->
+                    if (enable) handleStartApp() else handleStopApp()
                 }
             )
         },
@@ -112,6 +155,13 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            AppControlBar(
+                isRunning = isEnabled,
+                onStart = { handleStartApp() },
+                onStop = { handleStopApp() },
+                onRequestReset = { showResetDialog = true }
+            )
+
             PermissionBanner(
                 hasPermissions = hasPermissions,
                 isCallScreeningRoleHeld = isCallScreeningRoleHeld,
@@ -127,52 +177,68 @@ fun HomeScreen(
             )
 
             Box(modifier = Modifier.weight(1f)) {
-                if (showScheduler) {
-                    SoundScheduleScreen(context = context, schedules = soundSchedules)
-                } else if (showSimulator) {
-                    SimulatorScreen(context = context)
-                } else {
-                    when (selectedTab) {
-                        0 -> InboxScreen(callLogs = callLogs, context = context)
-                        1 -> PriorityScreen(
-                            context = context,
-                            prefs = prefs,
-                            priorities = priorities,
-                            callLogs = callLogs,
-                            transactions = transactions,
-                            onOpenScheduler = { showScheduler = true }
-                        )
-                        2 -> JarvisScreen(
-                            context = context,
-                            prefs = prefs,
-                            ownerName = ownerName,
-                            callLogs = callLogs,
-                            spamLogs = spamLogs,
-                            transactions = transactions,
-                            onAssistantEnabledChanged = { isEnabled = it },
-                            onBrutalDarkModeChanged = onBrutalDarkModeChanged
-                        )
-                        3 -> SpamScreen(spamLogs = spamLogs, context = context)
-                        4 -> MoneyScreen(
-                            transactions = transactions,
-                            todayTotalInr = todayInr,
-                            allTimeTotalInr = allTimeInr,
-                            context = context
-                        )
-                        5 -> OptionsScreen(
-                            context = context,
-                            prefs = prefs,
-                            isCallScreeningRoleHeld = isCallScreeningRoleHeld,
-                            brutalDarkMode = brutalDarkMode,
-                            onBrutalDarkModeChanged = onBrutalDarkModeChanged,
-                            onRequestCallScreeningRole = onRequestCallScreeningRole,
-                            onOwnerNameChanged = { ownerName = it },
-                            onOpenScheduler = { showScheduler = true }
-                        )
+                key(resetVersion) {
+                    if (showScheduler) {
+                        SoundScheduleScreen(context = context, schedules = soundSchedules)
+                    } else if (showSimulator) {
+                        SimulatorScreen(context = context)
+                    } else {
+                        when (selectedTab) {
+                            0 -> InboxScreen(callLogs = callLogs, context = context)
+                            1 -> PriorityScreen(
+                                context = context,
+                                prefs = prefs,
+                                priorities = priorities,
+                                callLogs = callLogs,
+                                transactions = transactions,
+                                onOpenScheduler = { showScheduler = true }
+                            )
+                            2 -> JarvisScreen(
+                                context = context,
+                                prefs = prefs,
+                                ownerName = ownerName,
+                                callLogs = callLogs,
+                                spamLogs = spamLogs,
+                                transactions = transactions,
+                                onAssistantEnabledChanged = { enabled ->
+                                    if (enabled) handleStartApp() else handleStopApp()
+                                },
+                                onBrutalDarkModeChanged = onBrutalDarkModeChanged
+                            )
+                            3 -> SpamScreen(spamLogs = spamLogs, context = context)
+                            4 -> MoneyScreen(
+                                transactions = transactions,
+                                todayTotalInr = todayInr,
+                                allTimeTotalInr = allTimeInr,
+                                context = context
+                            )
+                            5 -> OptionsScreen(
+                                context = context,
+                                prefs = prefs,
+                                isCallScreeningRoleHeld = isCallScreeningRoleHeld,
+                                brutalDarkMode = brutalDarkMode,
+                                isAssistantRunning = isEnabled,
+                                onBrutalDarkModeChanged = onBrutalDarkModeChanged,
+                                onRequestCallScreeningRole = onRequestCallScreeningRole,
+                                onOwnerNameChanged = { ownerName = it },
+                                onOpenScheduler = { showScheduler = true },
+                                onStartApp = { handleStartApp() },
+                                onStopApp = { handleStopApp() },
+                                onRequestReset = { showResetDialog = true }
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (showResetDialog) {
+        ResetConfirmationDialog(
+            onDismiss = { showResetDialog = false },
+            onResetSettingsOnly = { handleResetApp(wipeDatabase = false) },
+            onFullFactoryReset = { handleResetApp(wipeDatabase = true) }
+        )
     }
 }
 

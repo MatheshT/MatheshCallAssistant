@@ -70,6 +70,12 @@ object SoundScheduleManager {
         return statusMsg
     }
 
+    fun cancelScheduledAlarms(context: Context) {
+        val ctx = context.applicationContext
+        PreferenceHelper(ctx).lastAppliedScheduleId = -1L
+        cancelAlarm(ctx)
+    }
+
     private fun scheduleAlarmAt(context: Context, triggerAtMillis: Long) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pi = alarmPendingIntent(context)

@@ -17,6 +17,8 @@ class BootReceiver : BroadcastReceiver() {
             action == Intent.ACTION_TIME_CHANGED ||
             action == Intent.ACTION_TIMEZONE_CHANGED
         ) {
+            val prefs = com.mathesh.callassistant.util.PreferenceHelper(context)
+            if (!prefs.isAssistantEnabled) return
             AssistantGuardianService.start(context)
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {

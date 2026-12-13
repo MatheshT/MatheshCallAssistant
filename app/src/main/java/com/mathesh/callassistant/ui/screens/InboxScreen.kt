@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.SpamRuleEntity
+import com.mathesh.callassistant.detector.PhoneNumberUtils
 import com.mathesh.callassistant.ui.components.BrutalBadge
 import com.mathesh.callassistant.ui.components.BrutalCard
 import com.mathesh.callassistant.ui.components.BrutalCompactButton
@@ -329,10 +330,15 @@ private fun CallLogCard(
                 BrutalCompactButton(
                     text = "SMS",
                     onClick = {
-                        val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
-                            data = Uri.parse("smsto:${log.phoneNumber}")
+                        val safeNum = PhoneNumberUtils.sanitizeDialable(log.phoneNumber)
+                        if (safeNum != null) {
+                            val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.fromParts("smsto", safeNum, null)
+                            }
+                            context.startActivity(smsIntent)
+                        } else {
+                            Toast.makeText(context, "Cannot SMS this sender ID", Toast.LENGTH_SHORT).show()
                         }
-                        context.startActivity(smsIntent)
                     },
                     containerColor = BrutalCyan,
                     icon = Icons.Default.Sms
@@ -340,10 +346,15 @@ private fun CallLogCard(
                 BrutalCompactButton(
                     text = "Call Back",
                     onClick = {
-                        val callIntent = Intent(Intent.ACTION_DIAL).apply {
-                            data = Uri.parse("tel:${log.phoneNumber}")
+                        val safeNum = PhoneNumberUtils.sanitizeDialable(log.phoneNumber)
+                        if (safeNum != null) {
+                            val callIntent = Intent(Intent.ACTION_DIAL).apply {
+                                data = Uri.fromParts("tel", safeNum, null)
+                            }
+                            context.startActivity(callIntent)
+                        } else {
+                            Toast.makeText(context, "Cannot dial invalid or USSD number", Toast.LENGTH_SHORT).show()
                         }
-                        context.startActivity(callIntent)
                     },
                     containerColor = BrutalLime,
                     icon = Icons.Default.Call

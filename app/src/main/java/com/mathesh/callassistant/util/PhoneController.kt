@@ -59,7 +59,7 @@ object PhoneController {
         ) {
             return try {
                 openDndAccessSettings(context)
-                "Please enable Do Not Disturb access for Mathesh Power House, then tap Normal/Silent again."
+                "Please enable Do Not Disturb access for RingMind, then tap Normal/Silent again."
             } catch (e: Exception) {
                 "Do Not Disturb permission is required to switch out of Silent mode."
             }
@@ -83,7 +83,7 @@ object PhoneController {
         } catch (_: SecurityException) {
             try {
                 openDndAccessSettings(context)
-                "Please grant Do Not Disturb access for Mathesh Power House to change ringer mode."
+                "Please grant Do Not Disturb access for RingMind to change ringer mode."
             } catch (e: Exception) {
                 "Could not change ringer mode: ${e.message}"
             }
@@ -112,9 +112,11 @@ object PhoneController {
 
     fun makePhoneCall(context: Context, target: String): String {
         val resolved = resolveTargetNumber(context, target)
-            ?: return "I couldn't find \"$target\" in your contacts."
+            ?: return "I couldn't find a valid, safe phone number for \"$target\"."
 
-        val (displayName, number) = resolved
+        val (displayName, rawNumber) = resolved
+        val number = PhoneNumberUtils.sanitizeDialable(rawNumber)
+            ?: return "Blocked potentially unsafe dial string (MMI/USSD or invalid characters)."
         val hasCallPerm = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.CALL_PHONE
@@ -123,7 +125,7 @@ object PhoneController {
         return try {
             val action = if (hasCallPerm) Intent.ACTION_CALL else Intent.ACTION_DIAL
             val intent = Intent(action).apply {
-                data = Uri.parse("tel:$number")
+                data = Uri.fromParts("tel", number, null)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
             context.startActivity(intent)
@@ -139,9 +141,12 @@ object PhoneController {
 
     fun sendSmsToContact(context: Context, target: String, message: String): String {
         val resolved = resolveTargetNumber(context, target)
-            ?: return "I couldn't find \"$target\" in your contacts."
+            ?: return "I couldn't find a valid recipient for \"$target\"."
 
-        val (displayName, number) = resolved
+        val (displayName, rawNumber) = resolved
+        val number = PhoneNumberUtils.sanitizeDialable(rawNumber)
+            ?.takeIf { PhoneNumberUtils.isSafeSmsRecipient(it) }
+            ?: return "Blocked unsafe or non-SMS-capable number."
         val hasSmsPerm = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.SEND_SMS
@@ -186,7 +191,7 @@ object PhoneController {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
                 context.startActivity(intent)
-                "Please enable 'Modify system settings' for Mathesh Call Assistant, then repeat the brightness command."
+                "Please enable 'Modify system settings' for RingMind, then repeat the brightness command."
             } catch (e: Exception) {
                 "Screen brightness needs 'Modify system settings' permission."
             }
@@ -344,12 +349,17 @@ object PhoneController {
     }
 
     private fun resolveTargetNumber(context: Context, target: String): Pair<String, String>? {
+        if (target.contains('*') || target.contains('#') || target.contains(';') || target.contains(',')) {
+            return null
+        }
         val digits = PhoneNumberUtils.digitsOnly(target)
         if (digits.length >= 5) {
-            val normalized = PhoneNumberUtils.normalize(target)
-            val contactName = ContactHelper.getContactName(context, normalized) ?: normalized
-            return contactName to normalized
+            val sanitized = PhoneNumberUtils.sanitizeDialable(target) ?: return null
+            val contactName = ContactHelper.getContactName(context, sanitized) ?: sanitized
+            return contactName to sanitized
         }
-        return ContactHelper.findContactPhoneByName(context, target)
+        val found = ContactHelper.findContactPhoneByName(context, target) ?: return null
+        val sanitized = PhoneNumberUtils.sanitizeDialable(found.second) ?: return null
+        return found.first to sanitized
     }
 }

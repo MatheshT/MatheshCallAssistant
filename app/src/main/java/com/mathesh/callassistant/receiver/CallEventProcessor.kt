@@ -7,6 +7,7 @@ import android.util.Log
 import com.mathesh.callassistant.CallAssistantApp
 import com.mathesh.callassistant.data.CallLogEntity
 import com.mathesh.callassistant.data.SpamRuleEntity
+import com.mathesh.callassistant.detector.AutoReplyEligibilityEvaluator
 import com.mathesh.callassistant.detector.CallDirectionClassifier
 import com.mathesh.callassistant.detector.PhoneNumberUtils
 import com.mathesh.callassistant.detector.PriorityMatcher
@@ -138,15 +139,23 @@ object CallEventProcessor {
         val match = PriorityMatcher.findMatch(phoneNumber, contactName, priorities)
         if (match != null && match.loudAlertEnabled) {
             prefs.pendingLoudTriggered = true
-            if (prefs.autoSwitchToNormalOnPriority && PhoneController.getCurrentRingerMode(context) != "NORMAL") {
-                PhoneController.setRingerMode(context, "NORMAL", prefs.loudAlertVolumePercent)
-            }
             val who = contactName ?: match.displayName
-            LoudAlertService.trigger(
+            val voiceDecision = MoneyVoiceAnnouncer.announceWithPolicy(
                 context = context,
-                title = "TOP PRIORITY CALL: $who",
-                subtitle = "Calling from $phoneNumber [${match.relationTag}]"
+                message = "Priority call from $who.",
+                isVip = true,
+                vipMemberEnabled = match.loudAlertEnabled
             )
+            if (!voiceDecision.suppressAlarmRingtone) {
+                if (prefs.autoSwitchToNormalOnPriority && PhoneController.getCurrentRingerMode(context) != "NORMAL") {
+                    PhoneController.setRingerMode(context, "NORMAL", prefs.loudAlertVolumePercent)
+                }
+                LoudAlertService.trigger(
+                    context = context,
+                    title = "TOP PRIORITY CALL: $who",
+                    subtitle = "Calling from $phoneNumber [${match.relationTag}]"
+                )
+            }
         }
     }
 
@@ -222,19 +231,34 @@ object CallEventProcessor {
             prefs.loudAlertEnabled && prefs.loudOnPriorityCall &&
             ScheduleHelper.isWithinSchedule(prefs.loudScheduleEnabled, prefs.loudScheduleStartHour, prefs.loudScheduleEndHour)
         ) {
-            if (prefs.autoSwitchToNormalOnPriority && PhoneController.getCurrentRingerMode(context) != "NORMAL") {
-                PhoneController.setRingerMode(context, "NORMAL", prefs.loudAlertVolumePercent)
-            }
             val who = contactName ?: priorityMatch.displayName
-            LoudAlertService.trigger(
+            val voiceDecision = MoneyVoiceAnnouncer.announceWithPolicy(
                 context = context,
-                title = "MISSED VIP CALL: $who",
-                subtitle = "Missed call from $phoneNumber [${priorityMatch.relationTag}]"
+                message = "Missed priority call from $who.",
+                isVip = true,
+                vipMemberEnabled = priorityMatch.loudAlertEnabled
             )
+            if (!voiceDecision.suppressAlarmRingtone) {
+                if (prefs.autoSwitchToNormalOnPriority && PhoneController.getCurrentRingerMode(context) != "NORMAL") {
+                    PhoneController.setRingerMode(context, "NORMAL", prefs.loudAlertVolumePercent)
+                }
+                LoudAlertService.trigger(
+                    context = context,
+                    title = "MISSED VIP CALL: $who",
+                    subtitle = "Missed call from $phoneNumber [${priorityMatch.relationTag}]"
+                )
+            }
         }
 
         val blockedNumbers = ruleDao.getValuesByType(SpamRuleEntity.TYPE_BLOCK_NUMBER).toSet()
         val allowedNumbers = ruleDao.getValuesByType(SpamRuleEntity.TYPE_ALLOW_NUMBER).toSet()
+        val isWhitelisted = allowedNumbers.any { PhoneNumberUtils.matches(it, phoneNumber) }
+        val isBlocked = blockedNumbers.any {
+            PhoneNumberUtils.matches(it, phoneNumber) ||
+                (it.length >= 3 && PhoneNumberUtils.digitsOnly(phoneNumber)
+                    .startsWith(PhoneNumberUtils.digitsOnly(it)) &&
+                    PhoneNumberUtils.digitsOnly(it).isNotEmpty())
+        }
 
         // 1. Spam Call Check (Top Priority bypasses spam block)
         val spamResult = if (!isTopPriority && prefs.spamDetectionEnabled) {
@@ -270,7 +294,7 @@ object CallEventProcessor {
                 confidence = spamResult.confidence
             )
             if (prefs.skipAutoReplyForSpam) {
-                Log.d(TAG, "Spam call detected from $phoneNumber; skipping auto-SMS.")
+                Log.d(TAG, "Spam call detected; skipping auto-SMS.")
                 return
             }
         }
@@ -290,11 +314,12 @@ object CallEventProcessor {
             )
         }
 
-        // 3. Proactive Screen-Off Jarvis Voice Announcement
+        // 3. Proactive Screen-Off Jarvis Voice Announcement (Normal mode only for non-VIP)
         if (prefs.jarvisProactiveVoiceAlerts && !isTopPriority) {
-            MoneyVoiceAnnouncer.speakPlain(
-                context,
-                "${prefs.ownerName}, you missed a call from $displayName."
+            MoneyVoiceAnnouncer.announceWithPolicy(
+                context = context,
+                message = "${prefs.ownerName}, you missed a call from $displayName.",
+                isVip = false
             )
         }
 
@@ -321,20 +346,32 @@ object CallEventProcessor {
             return
         }
 
-        if (prefs.autoReplyContactsOnly && contactName.isNullOrBlank() && !isTopPriority) {
+        val replyEligibility = AutoReplyEligibilityEvaluator.evaluate(
+            phoneNumber = phoneNumber,
+            contactName = contactName,
+            isTopPriority = isTopPriority,
+            isWhitelisted = isWhitelisted,
+            isBlocked = isBlocked,
+            isSpam = spamResult?.isSpam == true,
+            authorizedOnlyEnabled = prefs.autoReplyAuthorizedOnly || prefs.autoReplyContactsOnly,
+            skipCompanyCallsEnabled = prefs.skipCompanyCalls
+        )
+        if (!replyEligibility.allowed) {
             callDao.insert(
                 CallLogEntity(
                     phoneNumber = phoneNumber,
-                    contactName = null,
+                    contactName = contactName ?: priorityMatch?.displayName,
                     timestamp = now,
                     callType = "MISSED",
                     autoReplySent = false,
-                    status = "PENDING",
-                    intentTag = if (isUrgentRepeat) "URGENT" else null,
-                    isUrgent = isUrgentRepeat,
-                    repeatCount = repeatCount
+                    status = replyEligibility.statusLabel,
+                    intentTag = if (replyEligibility.statusLabel == "COMPANY_SKIP") "COMPANY" else if (isUrgentRepeat) "URGENT" else null,
+                    isUrgent = isUrgentRepeat && replyEligibility.statusLabel != "COMPANY_SKIP",
+                    repeatCount = repeatCount,
+                    spamReason = replyEligibility.reason
                 )
             )
+            Log.d(TAG, "Auto-SMS skipped (${replyEligibility.statusLabel}): ${replyEligibility.reason}")
             return
         }
 
@@ -364,17 +401,23 @@ object CallEventProcessor {
             ownerName = prefs.ownerName
         )
 
-        // 6. Send Auto-SMS via SmsManager
+        // 6. Send Auto-SMS via SmsManager (only to verified dialable SMS-safe recipients)
+        val safeSmsRecipient = PhoneNumberUtils.sanitizeDialable(phoneNumber)
+            ?.takeIf { PhoneNumberUtils.isSafeSmsRecipient(it) }
         var smsSentOk = false
-        try {
-            @Suppress("DEPRECATION")
-            val smsManager = context.getSystemService(SmsManager::class.java) ?: SmsManager.getDefault()
-            val parts = smsManager.divideMessage(renderedMessage)
-            smsManager.sendMultipartTextMessage(phoneNumber, null, parts, null, null)
-            prefs.setLastSmsSentTime(phoneNumber, now)
-            smsSentOk = true
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to send auto-reply SMS", e)
+        if (safeSmsRecipient != null) {
+            try {
+                @Suppress("DEPRECATION")
+                val smsManager = context.getSystemService(SmsManager::class.java) ?: SmsManager.getDefault()
+                val parts = smsManager.divideMessage(renderedMessage)
+                smsManager.sendMultipartTextMessage(safeSmsRecipient, null, parts, null, null)
+                prefs.setLastSmsSentTime(phoneNumber, now)
+                smsSentOk = true
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to send auto-reply SMS: ${e.javaClass.simpleName}")
+            }
+        } else {
+            Log.w(TAG, "Auto-SMS blocked: unsafe or non-dialable recipient")
         }
 
         callDao.insert(

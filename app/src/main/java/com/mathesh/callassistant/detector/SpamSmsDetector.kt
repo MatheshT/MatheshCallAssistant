@@ -57,6 +57,7 @@ object SpamSmsDetector {
         blockedSenders: Set<String> = emptySet(),
         blockedKeywords: Set<String> = emptySet()
     ): SpamDetectionResult {
+        val safeBody = body.take(1500)
         val normSender = PhoneNumberUtils.normalize(sender)
 
         // 1. Custom blocked senders
@@ -84,7 +85,7 @@ object SpamSmsDetector {
         var category = "Normal"
 
         // 3. User custom blocked keywords
-        val lowerBody = body.lowercase()
+        val lowerBody = safeBody.lowercase()
         val matchedCustom = blockedKeywords.firstOrNull { it.isNotBlank() && lowerBody.contains(it.trim().lowercase()) }
         if (matchedCustom != null) {
             score += 75
@@ -101,7 +102,7 @@ object SpamSmsDetector {
 
         // 5. Pattern rules
         for (rule in RULES) {
-            if (rule.regex.containsMatchIn(body)) {
+            if (rule.regex.containsMatchIn(safeBody)) {
                 score += rule.weight
                 if (category == "Normal" || category == "Promotional SMS") {
                     category = rule.category

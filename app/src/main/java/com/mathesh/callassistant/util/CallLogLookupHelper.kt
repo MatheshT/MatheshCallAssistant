@@ -51,8 +51,7 @@ object CallLogLookupHelper {
                 }
             }
             null
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             null
         }
     }

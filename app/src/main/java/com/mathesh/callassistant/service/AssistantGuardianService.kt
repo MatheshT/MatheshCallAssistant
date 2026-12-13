@@ -42,6 +42,10 @@ class AssistantGuardianService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!com.mathesh.callassistant.util.PreferenceHelper(applicationContext).isAssistantEnabled) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         ensureChannel()
         val notification = buildNotification()
         try {
@@ -154,7 +158,7 @@ class AssistantGuardianService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_app_logo)
-            .setContentTitle("Mathesh Power House Active")
+            .setContentTitle("RingMind Active")
             .setContentText("Monitoring calls, VIP alerts & spam shield")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
@@ -166,10 +170,20 @@ class AssistantGuardianService : Service() {
         private const val CHANNEL_ID = "guardian_service_channel"
         private const val NOTIF_ID = 7071
 
-        fun start(context: Context) {
+        fun start(context: Context, force: Boolean = false) {
+            if (!force && !com.mathesh.callassistant.util.PreferenceHelper(context).isAssistantEnabled) {
+                return
+            }
             val intent = Intent(context, AssistantGuardianService::class.java)
             try {
                 ContextCompat.startForegroundService(context, intent)
+            } catch (_: Exception) {}
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, AssistantGuardianService::class.java)
+            try {
+                context.stopService(intent)
             } catch (_: Exception) {}
         }
     }

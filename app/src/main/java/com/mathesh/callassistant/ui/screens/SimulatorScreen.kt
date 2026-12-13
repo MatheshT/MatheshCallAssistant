@@ -298,12 +298,16 @@ fun SimulatorScreen(context: Context) {
                                     privacyMode = prefs.moneyPrivacyMode
                                 )
                                 if (prefs.moneyVoiceReadoutEnabled) {
-                                    MoneyVoiceAnnouncer.speak(
+                                    val decision = MoneyVoiceAnnouncer.speak(
                                         context,
                                         prefs.ownerName,
                                         result.formattedAmount,
-                                        result.senderSource
+                                        result.senderSource,
+                                        isVip = false
                                     )
+                                    if (!decision.shouldSpeak) {
+                                        Toast.makeText(context, decision.reason, Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                                 Toast.makeText(context, "Detected ${result.formattedAmount} credit!", Toast.LENGTH_SHORT).show()
                             } else {

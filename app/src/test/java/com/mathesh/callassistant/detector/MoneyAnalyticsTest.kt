@@ -34,8 +34,13 @@ class MoneyAnalyticsTest {
         assertEquals(1500.0, stats.todayTotal, 0.01)
         assertEquals(2000.0, stats.weekTotal, 0.01)
         assertEquals(2000.0, stats.allTimeTotal, 0.01)
+        assertEquals(2, stats.totalCount)
+        assertEquals(1000.0, stats.averageCredit, 0.01)
+        assertEquals(1500.0, stats.highestAmount, 0.01)
+        assertEquals("ARUN", stats.highestSender)
         assertEquals("ARUN", stats.topSender)
         assertEquals(2, stats.methodBreakdowns.size)
+        assertEquals(2, stats.senderBreakdowns.size)
         assertEquals("Google Pay", stats.methodBreakdowns.first().method)
     }
 }

@@ -1,4 +1,4 @@
-# Mathesh Power House (v4.1 Priority & Ringer Edition)
+# RingMind (Priority, Sound Scheduler & AI Receptionist)
 
 An Android AI Call Receptionist, Top Priority Hub (with Silent/Vibrate Loud Ring Override), Offline Jarvis Phone Controller, Spam Call & SMS Shield, and Instant Money Received Notifier built with **Kotlin**, **Jetpack Compose (Neo-Brutalism UI)**, and **Room**.
 

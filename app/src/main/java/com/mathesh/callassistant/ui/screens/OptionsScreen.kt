@@ -52,10 +52,14 @@ fun OptionsScreen(
     prefs: PreferenceHelper,
     isCallScreeningRoleHeld: Boolean,
     brutalDarkMode: Boolean,
+    isAssistantRunning: Boolean = prefs.isAssistantEnabled,
     onBrutalDarkModeChanged: (Boolean) -> Unit,
     onRequestCallScreeningRole: () -> Unit,
     onOwnerNameChanged: (String) -> Unit,
-    onOpenScheduler: () -> Unit = {}
+    onOpenScheduler: () -> Unit = {},
+    onStartApp: () -> Unit = {},
+    onStopApp: () -> Unit = {},
+    onRequestReset: () -> Unit = {}
 ) {
     val palette = LocalBrutalPalette.current
     val coroutineScope = rememberCoroutineScope()
@@ -64,7 +68,8 @@ fun OptionsScreen(
 
     var ownerName by remember { mutableStateOf(prefs.ownerName) }
     var autoReplyEnabled by remember { mutableStateOf(prefs.autoReplyEnabled) }
-    var contactsOnly by remember { mutableStateOf(prefs.autoReplyContactsOnly) }
+    var contactsOnly by remember { mutableStateOf(prefs.autoReplyAuthorizedOnly) }
+    var skipCompany by remember { mutableStateOf(prefs.skipCompanyCalls) }
     var urgentRepeat by remember { mutableStateOf(prefs.urgentRepeatDetection) }
     var scheduleEnabled by remember { mutableStateOf(prefs.scheduleEnabled) }
     var scheduleStart by remember { mutableIntStateOf(prefs.scheduleStartHour) }
@@ -203,12 +208,22 @@ fun OptionsScreen(
                         }
                     )
                     BrutalOptionRow(
-                        title = "Contacts-Only Auto-Reply",
-                        subtitle = "Only reply to numbers saved in your Contacts",
+                        title = "Authorized People Only (SMS)",
+                        subtitle = "Send auto-SMS only to Saved Contacts, VIP & Whitelisted numbers",
                         checked = contactsOnly,
                         onCheckedChange = {
                             contactsOnly = it
+                            prefs.autoReplyAuthorizedOnly = it
                             prefs.autoReplyContactsOnly = it
+                        }
+                    )
+                    BrutalOptionRow(
+                        title = "Block Company & Automated Auto-SMS",
+                        subtitle = "Never reply to 140/160 spam, 1800/1860 toll-free, or company landlines",
+                        checked = skipCompany,
+                        onCheckedChange = {
+                            skipCompany = it
+                            prefs.skipCompanyCalls = it
                         }
                     )
                     BrutalOptionRow(
@@ -549,6 +564,7 @@ fun OptionsScreen(
         item {
             var alwaysListen by remember { mutableStateOf(prefs.jarvisAlwaysListening) }
             var proactiveVoice by remember { mutableStateOf(prefs.jarvisProactiveVoiceAlerts) }
+            var voiceNormalOnly by remember { mutableStateOf(prefs.voiceNormalModeOnly) }
             var logAnswered by remember { mutableStateOf(prefs.logAnsweredCalls) }
             val pm = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
             var batteryUnrestricted by remember {
@@ -561,6 +577,15 @@ fun OptionsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     BrutalOptionRow(
+                        title = "Voice Assistant in Normal Mode Only",
+                        subtitle = "Auto-mute Jarvis & regular voice alerts in Vibrate/Silent (VIP option can bypass)",
+                        checked = voiceNormalOnly,
+                        onCheckedChange = {
+                            voiceNormalOnly = it
+                            prefs.voiceNormalModeOnly = it
+                        }
+                    )
+                    BrutalOptionRow(
                         title = "Count Answered Incoming Calls",
                         subtitle = "Log answered & outgoing calls in addition to missed calls",
                         checked = logAnswered,
@@ -571,7 +596,7 @@ fun OptionsScreen(
                     )
                     BrutalOptionRow(
                         title = "Proactive Spoken Alerts (Screen Off)",
-                        subtitle = "Speak missed call & urgent alerts when screen is locked",
+                        subtitle = "Speak non-VIP missed call alerts in Normal mode only",
                         checked = proactiveVoice,
                         onCheckedChange = {
                             proactiveVoice = it
@@ -636,14 +661,14 @@ fun OptionsScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                "MATHESH POWER HOUSE",
+                                "RINGMIND",
                                 fontWeight = FontWeight.Black,
                                 fontFamily = FontFamily.Monospace,
                                 color = palette.textPrimary,
                                 fontSize = 14.sp
                             )
                             Text(
-                                "v4.1 PRIORITY & RINGER EDITION",
+                                "v4.3 PRIORITY & SOUND SCHEDULER",
                                 color = palette.textSecondary,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp
@@ -651,6 +676,47 @@ fun OptionsScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "APP LIFECYCLE CONTROLS (${if (isAssistantRunning) "RUNNING" else "STOPPED"})",
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            BrutalButton(
+                                text = "Start",
+                                onClick = onStartApp,
+                                containerColor = BrutalLime,
+                                icon = Icons.Default.PlayArrow,
+                                height = 38.dp
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            BrutalButton(
+                                text = "Stop",
+                                onClick = onStopApp,
+                                containerColor = BrutalRed,
+                                icon = Icons.Default.Stop,
+                                height = 38.dp
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            BrutalButton(
+                                text = "Reset",
+                                onClick = onRequestReset,
+                                containerColor = BrutalYellow,
+                                icon = Icons.Default.Refresh,
+                                height = 38.dp
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                     BrutalButton(
                         text = "Clear All Logs & Money History",
                         onClick = {

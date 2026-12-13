@@ -62,4 +62,15 @@ class MoneyReceivedParserTest {
         )
         assertFalse(loanRes.isMoneyReceived)
     }
+
+    @Test
+    fun `extracts bank, masked account, balance, upi and category details`() {
+        val msg = "Rs.12,500.00 credited to your A/c XX4321 via UPI from rahul@okhdfcbank. UTR: 9988776655. Avl Bal: Rs.48,900.50"
+        val details = MoneyReceivedParser.extractDetails("AD-HDFCBK", msg, "UPI")
+        assertEquals("HDFC Bank", details.bankName)
+        assertEquals("XX4321", details.accountNumber)
+        assertEquals("₹48,900.50", details.availableBalance)
+        assertEquals("rahul@okhdfcbank", details.upiId)
+        assertEquals("UPI INCOME", details.category)
+    }
 }
