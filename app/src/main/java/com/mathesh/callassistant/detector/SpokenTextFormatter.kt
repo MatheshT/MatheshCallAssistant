@@ -72,15 +72,16 @@ object SpokenTextFormatter {
     }
 
     fun formatMoneyForSpeech(amount: Double, currency: String = "INR"): String {
-        if (amount <= 0.0) {
-            return if (currency == "USD") "zero dollars" else "zero rupees"
+        val isUsd = currency.equals("USD", ignoreCase = true)
+        if (!amount.isFinite() || amount <= 0.0) {
+            return if (isUsd) "zero dollars" else "zero rupees"
         }
 
         val totalSubunits = (amount * 100.0).roundToLong()
         val major = totalSubunits / 100L
         val minor = (totalSubunits % 100L).toInt()
 
-        if (currency == "USD") {
+        if (isUsd) {
             val majorWord = if (major == 1L) "dollar" else "dollars"
             val minorWord = if (minor == 1) "cent" else "cents"
             val majorPart = "${indianNumberToWords(major)} $majorWord"
