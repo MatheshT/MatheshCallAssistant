@@ -24,4 +24,14 @@ class ReplyTemplateEngineTest {
         )
         assertEquals("Hi, Mathesh cannot answer.", rendered)
     }
+
+    @Test
+    fun `collapses whitespace before commas and repeated spaces for any greeting`() {
+        val rendered = ReplyTemplateEngine.render(
+            template = "Hello {caller} ,   {owner}   is away.",
+            callerName = null,
+            ownerName = "Mathesh"
+        )
+        assertEquals("Hello, Mathesh is away.", rendered)
+    }
 }
