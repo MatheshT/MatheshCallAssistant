@@ -43,6 +43,14 @@ object VoicePolicyEvaluator {
         val isNormalDndAllowed = interruptionFilter == FILTER_ALL
 
         if (isVipEvent) {
+            if (!vipMemberAlertEnabled) {
+                return VoiceDecision(
+                    shouldSpeak = false,
+                    useAlarmStream = false,
+                    suppressAlarmRingtone = false,
+                    reason = "VIP alert disabled for this contact"
+                )
+            }
             if (isNormalRinger && isNormalDndAllowed) {
                 return VoiceDecision(
                     shouldSpeak = true,
