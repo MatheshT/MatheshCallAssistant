@@ -4,12 +4,11 @@ object PhoneNumberUtils {
 
     private val NON_DIGIT_EXCEPT_PLUS = Regex("[^0-9+]")
     private val NON_DIGIT = Regex("[^0-9]")
+    private val URI_SCHEME_PREFIX = Regex("^(?:tel|sip):", RegexOption.IGNORE_CASE)
 
     fun normalize(input: String): String {
         val trimmed = input.trim()
-            .removePrefix("tel:")
-            .removePrefix("TEL:")
-            .removePrefix("sip:")
+            .replaceFirst(URI_SCHEME_PREFIX, "")
             .trim()
         if (trimmed.isEmpty()) return ""
         return if (trimmed.any { it.isLetter() }) {
