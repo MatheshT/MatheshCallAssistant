@@ -41,8 +41,8 @@ object ReplyTemplateEngine {
         val rendered = template
             .replace("{owner}", cleanOwner)
             .replace("{caller}", if (hasNamedCaller) callerName!! else "")
-            .replace("Hi ,", "Hi,")
-            .replace("  ", " ")
+            .replace(Regex("\\s+,"), ",")
+            .replace(Regex("\\s{2,}"), " ")
             .trim()
         return rendered
     }
