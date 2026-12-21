@@ -105,4 +105,28 @@ class MoneyReceivedParserTest {
         assertTrue(trailingInr.isMoneyReceived)
         assertEquals(25000.0, trailingInr.amount, 0.01)
     }
+
+    @Test
+    fun `parses cr abbreviation, preserves usd balance symbol, and avoids bob name false positive`() {
+        val crRes = MoneyReceivedParser.parse(
+            sender = "AD-HDFCBK",
+            body = "Rs. 500 cr. to A/c XX1111 from ARUN."
+        )
+        assertTrue(crRes.isMoneyReceived)
+        assertEquals(500.0, crRes.amount, 0.01)
+
+        val usdMsg = "USD 250.00 credited to your account from ACME. Avl Bal: $1,250.50"
+        val usdRes = MoneyReceivedParser.parse("BANK", usdMsg)
+        assertTrue(usdRes.isMoneyReceived)
+        assertEquals("USD", usdRes.currency)
+        val usdDetails = MoneyReceivedParser.extractDetails("BANK", usdMsg, usdRes.paymentMethod)
+        assertEquals("$1,250.50", usdDetails.availableBalance)
+
+        val bobMsg = "Received Rs 500 from Bob via UPI."
+        val bobDetails = MoneyReceivedParser.extractDetails("AD-UPIAPP", bobMsg, "UPI")
+        assertNotEquals("Bank of Baroda", bobDetails.bankName)
+
+        val bobBankDetails = MoneyReceivedParser.extractDetails("AD-BOBTXN", "Rs 500 credited", "UPI")
+        assertEquals("Bank of Baroda", bobBankDetails.bankName)
+    }
 }
