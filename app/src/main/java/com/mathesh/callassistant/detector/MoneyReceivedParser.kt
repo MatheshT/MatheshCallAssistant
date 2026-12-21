@@ -14,7 +14,7 @@ data class MoneyExtraDetails(
 object MoneyReceivedParser {
 
     private val CREDIT_KEYWORDS = Regex(
-        "\\b(credited|received|deposited|credit alert|credited with|sent you|paid you|added to your|cr\\.)\\b",
+        "(?:\\b(?:credited|received|deposited|credit alert|credited with|sent you|paid you|added to your)\\b|\\bcr\\.(?!\\w))",
         RegexOption.IGNORE_CASE
     )
 
@@ -51,9 +51,11 @@ object MoneyReceivedParser {
     )
 
     private val BALANCE_REGEX = Regex(
-        "(?:Avl\\.?\\s*Bal(?:ance)?|Available\\s*Bal(?:ance)?|Total\\s*Bal|Bal(?:ance)?)[:\\s-]*(?:is\\s*)?(?:₹|Rs\\.?|INR|USD|\\$)?\\s*([0-9]+(?:,[0-9]+)*(?:\\.[0-9]{1,2})?)",
+        "(?:Avl\\.?\\s*Bal(?:ance)?|Available\\s*Bal(?:ance)?|Total\\s*Bal|Bal(?:ance)?)[:\\s-]*(?:is\\s*)?(₹|Rs\\.?|INR|USD|\\$)?\\s*([0-9]+(?:,[0-9]+)*(?:\\.[0-9]{1,2})?)",
         RegexOption.IGNORE_CASE
     )
+
+    private val BOB_BANK_REGEX = Regex("\\bBOB\\b")
 
     private val UPI_ID_REGEX = Regex("\\b([A-Za-z0-9._-]+@[A-Za-z0-9]{2,})\\b")
 
@@ -64,8 +66,11 @@ object MoneyReceivedParser {
     ): MoneyExtraDetails {
         val bankName = detectBankName(smsSender, rawMessage)
         val account = ACCOUNT_REGEX.find(rawMessage)?.groupValues?.getOrNull(1)?.uppercase()
-        val balNum = BALANCE_REGEX.find(rawMessage)?.groupValues?.getOrNull(1)
-        val availableBalance = balNum?.let { "₹$it" }
+        val balMatch = BALANCE_REGEX.find(rawMessage)
+        val balCurrency = balMatch?.groupValues?.getOrNull(1)?.uppercase().orEmpty()
+        val balNum = balMatch?.groupValues?.getOrNull(2)
+        val balSymbol = if (balCurrency == "$" || balCurrency == "USD") "$" else "₹"
+        val availableBalance = balNum?.let { "$balSymbol$it" }
         val upiId = UPI_ID_REGEX.find(rawMessage)?.groupValues?.getOrNull(1)
         val category = classifyIncomeCategory(rawMessage, paymentMethod)
         return MoneyExtraDetails(
@@ -88,7 +93,7 @@ object MoneyReceivedParser {
             combined.contains("CANARA") -> "Canara Bank"
             combined.contains("IOB") -> "Indian Overseas Bank"
             combined.contains("UNION") -> "Union Bank"
-            combined.contains("BOB") || combined.contains("BARODA") -> "Bank of Baroda"
+            sender.uppercase().contains("BOB") || BOB_BANK_REGEX.containsMatchIn(body) || combined.contains("BARODA") -> "Bank of Baroda"
             combined.contains("PNB") -> "Punjab National Bank"
             combined.contains("IDFC") -> "IDFC First Bank"
             combined.contains("INDUS") -> "IndusInd Bank"
