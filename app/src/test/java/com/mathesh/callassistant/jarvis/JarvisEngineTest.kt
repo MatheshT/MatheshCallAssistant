@@ -166,4 +166,13 @@ class JarvisEngineTest {
         val normalRes = JarvisEngine.processCommand("Normal mode", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
         assertEquals(JarvisAction.SetRingerMode("NORMAL"), normalRes.action)
     }
+
+    @Test
+    fun `open flashscore does not toggle flashlight and call status does not dial`() {
+        val openFlash = JarvisEngine.processCommand("Open Flashscore", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.OpenApp("Flashscore"), openFlash.action)
+
+        val callStatus = JarvisEngine.processCommand("Call status", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertFalse(callStatus.action is JarvisAction.MakeCall)
+    }
 }
