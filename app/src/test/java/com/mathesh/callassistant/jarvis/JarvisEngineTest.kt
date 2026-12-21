@@ -175,4 +175,33 @@ class JarvisEngineTest {
         val callStatus = JarvisEngine.processCommand("Call status", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
         assertFalse(callStatus.action is JarvisAction.MakeCall)
     }
+
+    @Test
+    fun `money sender query ignores payment keywords and respects currency`() {
+        val txns = listOf(
+            MoneyTransactionEntity(
+                amount = 50.0,
+                formattedAmount = "$50.00",
+                currency = "USD",
+                senderSource = "ACME",
+                paymentMethod = "Bank Transfer",
+                smsSender = "BANK",
+                rawMessage = "USD 50.00 credited from ACME"
+            ),
+            MoneyTransactionEntity(
+                amount = 200.0,
+                formattedAmount = "₹200",
+                currency = "INR",
+                senderSource = "UPI",
+                paymentMethod = "UPI",
+                smsSender = "AD-SBI",
+                rawMessage = "Rs. 200 credited via UPI"
+            )
+        )
+        val acmeRes = JarvisEngine.processCommand("How much money from ACME?", "Mathesh", sampleCalls, sampleSpam, txns)
+        assertTrue(acmeRes.reply.contains("$50.00"))
+
+        val upiRes = JarvisEngine.processCommand("How much money via UPI?", "Mathesh", sampleCalls, sampleSpam, txns)
+        assertTrue(upiRes.reply.contains("Money via UPI"))
+    }
 }
