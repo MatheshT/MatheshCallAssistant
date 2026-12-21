@@ -471,16 +471,24 @@ object JarvisEngine {
             transactions
         }
 
+        val paymentKeywords = setOf("upi", "gpay", "google pay", "phonepe", "paytm", "neft", "imps", "rtgs")
         val senderMatch = transactions.firstOrNull {
-            it.senderSource.length >= 3 && lower.contains(it.senderSource.lowercase())
+            val candidate = it.senderSource.trim().lowercase()
+            candidate.length >= 3 &&
+                candidate !in paymentKeywords &&
+                Regex("\\b${Regex.escape(candidate)}\\b").containsMatchIn(lower)
         }
 
         if (senderMatch != null) {
-            val fromSender = transactions.filter { it.senderSource.equals(senderMatch.senderSource, ignoreCase = true) }
+            val targetCurrency = senderMatch.currency
+            val fromSender = transactions.filter {
+                it.senderSource.equals(senderMatch.senderSource, ignoreCase = true) &&
+                    it.currency.equals(targetCurrency, ignoreCase = true)
+            }
             val sum = fromSender.sumOf { it.amount }
-            val formatted = MoneyReceivedParser.formatAmount(sum)
+            val formatted = MoneyReceivedParser.formatAmount(sum, targetCurrency)
             val msg = "Received $formatted across ${fromSender.size} transaction(s) from ${senderMatch.senderSource}."
-            val spokenSum = SpokenTextFormatter.formatMoneyForSpeech(sum)
+            val spokenSum = SpokenTextFormatter.formatMoneyForSpeech(sum, targetCurrency)
             return JarvisResponse(
                 msg,
                 "Received $spokenSum across ${fromSender.size} transactions from ${senderMatch.senderSource}.",
