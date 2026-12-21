@@ -54,8 +54,9 @@ object PriorityMatcher {
                     txn.smsSender.contains(name, ignoreCase = true) ||
                     txn.rawMessage.contains(name, ignoreCase = true)
                 )
-            val phoneHit = phone.length >= 6 && (
-                txn.rawMessage.contains(PhoneNumberUtils.digitsOnly(phone).takeLast(10)) ||
+            val phoneDigits = PhoneNumberUtils.digitsOnly(phone)
+            val phoneHit = phoneDigits.length >= 6 && (
+                txn.rawMessage.contains(phoneDigits.takeLast(10)) ||
                     PhoneNumberUtils.matches(phone, txn.smsSender)
                 )
             nameHit || phoneHit

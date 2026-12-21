@@ -61,4 +61,21 @@ class PriorityMatcherTest {
         assertTrue(feed[0] is PriorityFeedItem.MoneyReceived)
         assertTrue(feed[1] is PriorityFeedItem.CallOrMessage)
     }
+
+    @Test
+    fun `money matcher ignores punctuated phone entries with fewer than six digits`() {
+        val noisyPriorities = listOf(
+            TopPriorityEntity(id = 9, displayName = "TestEntry", phoneNumber = "  - 123", relationTag = "VIP")
+        )
+        val txn = MoneyTransactionEntity(
+            id = 30,
+            amount = 1234.0,
+            formattedAmount = "₹1,234",
+            senderSource = "OTHER",
+            paymentMethod = "UPI",
+            smsSender = "AD-HDFCBK",
+            rawMessage = "Rs.1234 credited to A/c XX1230"
+        )
+        assertNull(PriorityMatcher.findMoneyMatch(txn, noisyPriorities))
+    }
 }
