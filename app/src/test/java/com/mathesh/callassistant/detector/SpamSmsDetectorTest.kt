@@ -34,4 +34,21 @@ class SpamSmsDetectorTest {
         assertTrue(result.isSpam)
         assertEquals("Blocked Keyword", result.category)
     }
+
+    @Test
+    fun `shortened url rule respects word boundary`() {
+        val benign = SpamSmsDetector.analyze(
+            sender = "UNKNOWN",
+            body = "View your debit.ly/receipt for order 42"
+        )
+        assertEquals(0, benign.confidence)
+        assertEquals("Normal", benign.category)
+
+        val bareShortLink = SpamSmsDetector.analyze(
+            sender = "UNKNOWN",
+            body = "Open bit.ly/check-now"
+        )
+        assertEquals(35, bareShortLink.confidence)
+        assertEquals("Suspicious Link", bareShortLink.category)
+    }
 }

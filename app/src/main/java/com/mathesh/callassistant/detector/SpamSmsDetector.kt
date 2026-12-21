@@ -29,7 +29,7 @@ object SpamSmsDetector {
             category = "Promo / Scam Spam"
         ),
         PatternRule(
-            regex = Regex("(https?://)?(bit\\.ly|tinyurl\\.com|t\\.co|cutt\\.ly|rb\\.gy|is\\.gd|ow\\.ly|shorturl\\.at)/\\S+", RegexOption.IGNORE_CASE),
+            regex = Regex("(?:https?://|\\b)(bit\\.ly|tinyurl\\.com|t\\.co|cutt\\.ly|rb\\.gy|is\\.gd|ow\\.ly|shorturl\\.at)/\\S+", RegexOption.IGNORE_CASE),
             weight = 35,
             reason = "Contains shortened tracking/phishing link",
             category = "Suspicious Link"
