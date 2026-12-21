@@ -156,4 +156,14 @@ class JarvisEngineTest {
         assertEquals("daily briefing", JarvisEngine.extractWakeCommand("Jarvis"))
         assertNull(JarvisEngine.extractWakeCommand("hello how are you"))
     }
+
+    @Test
+    fun `default template mode does not collide with normal ringer mode`() {
+        val defaultRes = JarvisEngine.processCommand("Default mode", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertTrue(defaultRes.action is JarvisAction.SetReplyPreset)
+        assertEquals("default", (defaultRes.action as JarvisAction.SetReplyPreset).presetId)
+
+        val normalRes = JarvisEngine.processCommand("Normal mode", "Mathesh", sampleCalls, sampleSpam, sampleMoney)
+        assertEquals(JarvisAction.SetRingerMode("NORMAL"), normalRes.action)
+    }
 }
