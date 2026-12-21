@@ -38,8 +38,9 @@ object SpamCallDetector {
 
         // 2. User custom blocklist always blocks
         if (blockedNumbers.any {
+                val blockedDigits = PhoneNumberUtils.digitsOnly(it)
                 PhoneNumberUtils.matches(it, normalized) ||
-                    (it.length >= 3 && digits.startsWith(PhoneNumberUtils.digitsOnly(it)) && PhoneNumberUtils.digitsOnly(it).isNotEmpty())
+                    (blockedDigits.length >= 3 && digits.startsWith(blockedDigits))
             }
         ) {
             return SpamDetectionResult(

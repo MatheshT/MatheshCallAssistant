@@ -50,4 +50,20 @@ class SpamCallDetectorTest {
         assertTrue(result.isSpam)
         assertEquals("Suspected Spoof", result.category)
     }
+
+    @Test
+    fun `short digit blocklist entry with punctuation does not block broad prefix`() {
+        val result = SpamCallDetector.analyze(
+            phoneNumber = "9840123499",
+            blockedNumbers = setOf(" - 9", "+ 1")
+        )
+        assertFalse(result.isSpam)
+
+        val realPrefix = SpamCallDetector.analyze(
+            phoneNumber = "9840123499",
+            blockedNumbers = setOf("984")
+        )
+        assertTrue(realPrefix.isSpam)
+        assertEquals("Blocked Number", realPrefix.category)
+    }
 }
