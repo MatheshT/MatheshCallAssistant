@@ -25,11 +25,22 @@ An Android AI Call Receptionist, Top Priority Hub (with Silent/Vibrate Loud Ring
   - Parses UPI, Google Pay, PhonePe, Paytm, IMPS, NEFT, and Bank credit SMS messages.
   - Tracks **Today**, **7-Day**, and **All-Time** totals, **Top Sender**, and a **Payment Rail Breakdown** bar chart.
   - Supports **Minimum Alert Threshold**, **Voice Readout (TTS)**, **Lock-screen Privacy Mode**, and **1-Tap Share Report**.
+- **Sound Scheduler & Voice Modulation Studio**:
+  - Automatically switches ringer modes (`Silent` / `Vibrate` / `Normal`) on custom daily or weekday/weekend windows (`SoundScheduleEvaluator`).
+  - Tunes TTS pitch/rate profiles and formats phone numbers and INR/USD amounts clearly for speech (`SpokenTextFormatter`).
 - **Built-in Simulator**: Test missed calls, repeat urgent calls, smart reply classification, money alerts, spam calls, and spam SMS right inside the app.
 
 ## Tech Stack
 
 - **Language**: Kotlin 2.0
 - **UI**: Jetpack Compose + Material 3 (Custom Neo-Brutalist Component System)
-- **Database**: Room (`call_logs`, `money_transactions`, `spam_rules`)
+- **Database**: Room v5 (`call_logs`, `money_transactions`, `spam_rules`, `top_priority`, `sound_schedules`)
 - **Min SDK**: 26 (Android 8.0+) | **Target SDK**: 35 (Android 15)
+
+## Build & Unit Tests
+
+Run all local JVM unit tests (detectors, parsers, schedule evaluators, and Jarvis engine):
+
+```bash
+./gradlew testDebugUnitTest
+```
