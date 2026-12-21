@@ -75,6 +75,13 @@ class VoicePolicyEvaluatorTest {
         )
         assertFalse(memberDisabled.shouldSpeak)
 
+        val memberDisabledNormal = VoicePolicyEvaluator.evaluate(
+            isVipEvent = true,
+            vipMemberAlertEnabled = false,
+            ringerMode = VoicePolicyEvaluator.MODE_NORMAL
+        )
+        assertFalse(memberDisabledNormal.shouldSpeak)
+
         val bypassDisabled = VoicePolicyEvaluator.evaluate(
             isVipEvent = true,
             vipMemberAlertEnabled = true,
