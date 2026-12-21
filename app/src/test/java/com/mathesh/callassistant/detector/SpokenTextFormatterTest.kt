@@ -48,4 +48,11 @@ class SpokenTextFormatterTest {
             SpokenTextFormatter.formatMoneyForSpeech(45.25, "USD")
         )
     }
+
+    @Test
+    fun handlesLowercaseUsdAndNonFiniteAmounts() {
+        assertEquals("1 dollar", SpokenTextFormatter.formatMoneyForSpeech(1.0, "usd"))
+        assertEquals("zero dollars", SpokenTextFormatter.formatMoneyForSpeech(Double.NaN, "usd"))
+        assertEquals("zero rupees", SpokenTextFormatter.formatMoneyForSpeech(Double.POSITIVE_INFINITY, "INR"))
+    }
 }
