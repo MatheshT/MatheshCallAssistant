@@ -269,10 +269,10 @@ object CallEventProcessor {
         val allowedNumbers = ruleDao.getValuesByType(SpamRuleEntity.TYPE_ALLOW_NUMBER).toSet()
         val isWhitelisted = allowedNumbers.any { PhoneNumberUtils.matches(it, phoneNumber) }
         val isBlocked = blockedNumbers.any {
+            val blockedDigits = PhoneNumberUtils.digitsOnly(it)
             PhoneNumberUtils.matches(it, phoneNumber) ||
-                (it.length >= 3 && PhoneNumberUtils.digitsOnly(phoneNumber)
-                    .startsWith(PhoneNumberUtils.digitsOnly(it)) &&
-                    PhoneNumberUtils.digitsOnly(it).isNotEmpty())
+                (blockedDigits.length >= 3 && PhoneNumberUtils.digitsOnly(phoneNumber)
+                    .startsWith(blockedDigits))
         }
 
         // 1. Spam Call Check (Top Priority bypasses spam block)
