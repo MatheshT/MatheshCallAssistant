@@ -98,4 +98,16 @@ class CallDirectionClassifierTest {
         )
         assertEquals(CallDirectionClassifier.TYPE_INCOMING, answeredExternally)
     }
+
+    @Test
+    fun `prefers explicit system call type over stale outgoing flag`() {
+        val missed = CallDirectionClassifier.classify(
+            wasIncoming = false,
+            wasOutgoing = true,
+            wasAnswered = false,
+            systemCallType = 3,
+            durationSeconds = 0L
+        )
+        assertEquals(CallDirectionClassifier.TYPE_MISSED, missed)
+    }
 }

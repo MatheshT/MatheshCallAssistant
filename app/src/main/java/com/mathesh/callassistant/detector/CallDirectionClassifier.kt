@@ -23,7 +23,7 @@ object CallDirectionClassifier {
         systemCallType: Int?,
         durationSeconds: Long = 0L
     ): String {
-        if (systemCallType == SYSTEM_OUTGOING_TYPE || (wasOutgoing && !wasIncoming)) {
+        if (systemCallType == SYSTEM_OUTGOING_TYPE || (wasOutgoing && !wasIncoming && systemCallType == null)) {
             return TYPE_OUTGOING
         }
 
