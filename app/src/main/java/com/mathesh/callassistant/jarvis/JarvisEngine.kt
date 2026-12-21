@@ -185,7 +185,7 @@ object JarvisEngine {
         }
 
         // 3. Flashlight / Torch
-        if (containsAny(lower, "flashlight", "torch", "flash")) {
+        if (containsAny(lower, "flashlight", "torch")) {
             val turnOn = !containsAny(lower, "off", "disable", "stop", "close")
             return JarvisResponse(
                 reply = if (turnOn) "Turning Flashlight ON..." else "Turning Flashlight OFF...",
@@ -292,7 +292,7 @@ object JarvisEngine {
         val callMatch = CALL_CMD_REGEX.find(q)
         if (callMatch != null) {
             val target = callMatch.groupValues[1].trim()
-            if (target.isNotEmpty() && !containsAny(target.lowercase(), "logs", "history", "summary")) {
+            if (target.isNotEmpty() && !containsAny(target.lowercase(), "logs", "history", "summary", "status", "count")) {
                 return JarvisResponse(
                     reply = "Calling $target...",
                     speechText = "Calling $target.",
