@@ -372,7 +372,7 @@ object JarvisEngine {
                 action = JarvisAction.SetReplyPreset(preset.id, preset.label, preset.template)
             )
         }
-        if (containsAny(lower, "default mode", "normal mode", "reset mode")) {
+        if (containsAny(lower, "default mode", "reset mode", "default template")) {
             val preset = ReplyTemplateEngine.PRESETS.first { it.id == "default" }
             val msg = "Restored Default Receptionist template."
             return JarvisResponse(
